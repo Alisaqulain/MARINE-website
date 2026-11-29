@@ -66,13 +66,13 @@ type Board = {
 
 const sections = [
   "Overview",
-  "Leads",
+  "AI Leads",
   "Approvals",
   "Follow-ups",
   "Calls",
   "WhatsApp",
   "Growth",
-  "Content",
+  "Blog/Content",
   "Training",
   "Health",
 ] as const;
@@ -239,7 +239,7 @@ export function AdminAiPanel() {
         </ul>
       ) : null}
       {section === "Training" ? <AdminAiTraining /> : null}
-      {section === "Content" ? (
+      {section === "Blog/Content" ? (
         <div className="space-y-3">
           <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
             <p className="font-medium">Blog with Gemini</p>
@@ -401,7 +401,7 @@ export function AdminAiPanel() {
           </ul>
         </div>
       ) : null}
-      {section === "Leads" ? (
+      {section === "AI Leads" ? (
         <ul className="space-y-2">
           {(data?.leads || []).map((lead) => (
             <li key={lead.id} className="rounded-xl bg-white p-4 text-sm shadow-sm">

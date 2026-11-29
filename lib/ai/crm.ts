@@ -135,6 +135,8 @@ async function groundedReply(input: {
   products: CatalogueFact[];
   grounded: string;
   customerRecords?: string;
+  /** True when the catalogue matched nothing for this message (it probably refers to earlier messages). */
+  unknown?: boolean;
 }): Promise<{ text: string; model: "gemini" | "catalogue"; rejected?: string[]; error?: string }> {
   if (!geminiConfigured()) return { text: input.grounded, model: "catalogue" };
   const facts =
@@ -144,17 +146,22 @@ async function groundedReply(input: {
   const allFacts = training
     ? `${facts}\n\nADMIN TRAINING ANSWERS (written by Marina Muse; follow them when the customer asks something similar):\n${training}`
     : facts;
-  const turns: GeminiTurn[] = input.history.slice(-8).map((line) => ({
+  const turns: GeminiTurn[] = input.history.slice(-12).map((line) => ({
     role: line.role === "customer" ? "user" : "model",
     text: line.text,
   }));
   turns.push({
     role: "user",
-    text: `${allFacts}\n\nCatalogue answer to rephrase or extend (already verified):\n${input.grounded}\n\nCustomer message:\n${input.message}`,
+    text: input.unknown
+      ? // Nothing new matched in the catalogue: the customer is usually referring to earlier messages ("upar wali details").
+        `${allFacts}\n\nThe catalogue search found nothing new for this message. The customer is most likely referring to earlier messages in this conversation (above): answer from that conversation and the facts. Only if it is really unclear, ask a short clarifying question. Never say you cannot see earlier messages.\n\nCustomer message:\n${input.message}`
+      : `${allFacts}\n\nCatalogue answer to rephrase or extend (already verified):\n${input.grounded}\n\nCustomer message:\n${input.message}`,
   });
   const result = await generateFor(input.agent, "reply", { system: agentInstructions(input.agent), turns, temperature: 0.3, maxOutputTokens: 1024 });
   if (!result.ok) return { text: input.grounded, model: "catalogue", error: result.error };
-  const check = replyIsGrounded(result.text, `${facts}\n${input.grounded}`);
+  // Earlier assistant replies were already checked, so their numbers (prices, quantities) may be repeated.
+  const earlier = input.history.filter((line) => line.role !== "customer").map((line) => line.text).join("\n");
+  const check = replyIsGrounded(result.text, `${allFacts}\n${input.grounded}\n${earlier}`);
   if (!check.grounded) {
     console.warn("[ai-grounding] rejected model reply:", check.unsupported.join(", "));
     return { text: input.grounded, model: "catalogue", rejected: check.unsupported };
@@ -191,6 +198,24 @@ async function toEnglish(agent: AgentId, message: string) {
 
 /** Price questions in several languages; without one, WhatsApp product replies leave prices out. */
 const PRICE_ASK = /\b(price|prices|cost|rate|rates|how much|kitne|kitna|kimat|keemat|daam|dam|qeemat|precio|prix|preis)\b|कीमत|दाम|قیمت|سعر|价格|値段/i;
+
+/** The customer asked for contact details or a person (several languages). */
+const CONTACT_ASK = /\b(contact|number|phone|mobile|call|email|e-mail|mail|whatsapp|address|reach|team|human|person|someone|owner|manager|sales|baat|sampark|rabta)\b|संपर्क|नंबर|فون|رقم|اتصال/i;
+
+/** Removes "you can also reach our team at … / contact us at …" sentences the model adds on its own. */
+function withoutContactLine(text: string) {
+  return text
+    .split("\n")
+    .map((line) =>
+      line
+        .split(/(?<=[.!?।])\s+/)
+        .filter((sentence) => !/info@marinamuseinternational\.com|\+?91[\s-]?(?:90683[\s-]?49540|9068349540|74570[\s-]?99540|7457099540)/i.test(sentence))
+        .join(" "),
+    )
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 
 function withoutPrices(text: string) {
   return text
@@ -265,11 +290,11 @@ export async function recentTranscript(sessionId: string): Promise<TranscriptLin
       return rows
         .reverse()
         .filter((row) => String(row.status ?? "") !== "manual_failed")
-        .map((row) => ({ role: row.direction === "in" ? "customer" : "assistant", text: String(row.text ?? "").slice(0, 600) }));
+        .map((row) => ({ role: row.direction === "in" ? "customer" : "assistant", text: String(row.text ?? "").slice(0, 1500) }));
     }
   }
   const rows = await db.collection("ai_messages").find({ sessionId }).sort({ at: -1, _id: -1 }).limit(12).toArray();
-  return rows.reverse().map((row) => ({ role: String(row.role), text: String(row.text ?? "").slice(0, 600) }));
+  return rows.reverse().map((row) => ({ role: String(row.role), text: String(row.text ?? "").slice(0, 1500) }));
 }
 
 /** Emails the owner and records the outcome. Never throws: the customer conversation carries on regardless. */
@@ -436,8 +461,10 @@ export async function handleCustomerMessage(input: {
       products,
       grounded: input.channel === "whatsapp" && !PRICE_ASK.test(message) ? withoutPrices(answer.text) : answer.text,
       customerRecords: await customerRecords(contact).catch(() => ""),
+      unknown: Boolean(answer.unknown && !answer.policy),
     });
     reply = formatForChat(input.channel === "whatsapp" && !PRICE_ASK.test(message) ? withoutPrices(written.text) : written.text);
+    if (!CONTACT_ASK.test(message) && answer.policy !== "contact") reply = withoutContactLine(reply);
     model = written.model;
     if (written.rejected?.length) {
       await db.collection("ai_audit").insertOne({

@@ -112,11 +112,10 @@ export function AdminShipmentsPanel() {
       setError(typeof rates.error === "string" ? rates.error : "ShipGlobal returned no services for this destination.");
       return;
     }
-    // Prefer couriers other than FedEx/UPS; if ShipGlobal offers only those for this destination, show them anyway.
-    const others = (rates.services as { title: string }[]).filter((s) => !/fedex|\bups\b/i.test(s.title));
-    if (others.length) rates.services = others;
+    // Every courier ShipGlobal offers is listed (some countries, e.g. South Africa, have only FedEx/UPS);
+    // the long FedEx/UPS notes are left out of the popup.
     const list = (rates.services as { title: string; transit: string; total: number; notes: string }[])
-      .map((s, i) => `${i + 1}. ${s.title} — ${rates.currency} ${s.total} — ${s.transit}${s.notes ? ` (${s.notes})` : ""}`)
+      .map((s, i) => `${i + 1}. ${s.title} — ${rates.currency} ${s.total} — ${s.transit}${s.notes && !/fedex|\bups\b/i.test(s.title) ? ` (${s.notes})` : ""}`)
       .join("\n");
     const choice = window.prompt(`Choose the courier for ${orderId} (billed weight ${rates.weight}).\nThe price is charged to the ShipGlobal wallet.\n\n${list}\n\nType the number:`, "1");
     const picked = choice ? rates.services[Number(choice) - 1] : null;
