@@ -4,7 +4,7 @@ import { getDb } from "@/lib/mongodb";
 import { getSiteOrigin } from "@/lib/auth-url";
 import { rateLimit } from "@/lib/ai/crm";
 import { hasConsent, isSuppressed, type FollowUp } from "@/lib/ai/followups";
-import { CONTENT_KINDS, decideContent, generateContentDraft, type ContentKind } from "@/lib/ai/growth-agent";
+import { CONTENT_KINDS, decideContent, deleteContent, editContent, generateContentDraft, type ContentKind } from "@/lib/ai/growth-agent";
 import { startOutboundCall, syncAssistant } from "@/lib/ai/vapi";
 import { agentEnabled } from "@/lib/ai/agents";
 import { originMatches } from "@/lib/whatsapp/coexistence";
@@ -216,6 +216,17 @@ export async function POST(req: Request) {
     const status = body?.status === "approved" || body?.status === "rejected" ? body.status : null;
     if (!status) return NextResponse.json({ error: "status must be approved or rejected." }, { status: 400 });
     const result = await decideContent({ id: String(body?.id || ""), status, actor });
+    return "error" in result ? NextResponse.json({ error: result.error }, { status: 404 }) : NextResponse.json({ ok: true });
+  }
+
+  if (action === "edit_content") {
+    if (typeof body?.body !== "string" || !body.body.trim()) return NextResponse.json({ error: "Text is required." }, { status: 400 });
+    const result = await editContent({ id: String(body?.id || ""), topic: typeof body?.topic === "string" ? body.topic : undefined, body: body.body, actor });
+    return "error" in result ? NextResponse.json({ error: result.error }, { status: 404 }) : NextResponse.json({ ok: true });
+  }
+
+  if (action === "delete_content") {
+    const result = await deleteContent({ id: String(body?.id || ""), actor });
     return "error" in result ? NextResponse.json({ error: result.error }, { status: 404 }) : NextResponse.json({ ok: true });
   }
 

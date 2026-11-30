@@ -12,3 +12,6 @@ data/labels
 
 .env*.live-backup
 *.bak-*
+
+# Phase 3 social media files (rendered videos, uploads)
+/data/social/

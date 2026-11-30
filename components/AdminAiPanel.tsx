@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AdminWhatsAppInbox } from "@/components/AdminWhatsAppInbox";
 import { AdminAiTraining } from "@/components/AdminAiTraining";
+import { AdminSocialPanel } from "@/components/AdminSocialPanel";
 import { AdminWhatsAppRecovery, type RecoveryRow } from "@/components/AdminWhatsAppRecovery";
 
 type Board = {
@@ -74,6 +75,7 @@ const sections = [
   "Growth",
   "Blog/Content",
   "Training",
+  "Social",
   "Health",
 ] as const;
 
@@ -122,6 +124,7 @@ export function AdminAiPanel() {
   const [notice, setNotice] = useState("");
   const [kind, setKind] = useState<(typeof CONTENT_KINDS)[number]>("product_seo");
   const [topic, setTopic] = useState("");
+  const [editing, setEditing] = useState<{ id: string; topic: string; body: string } | null>(null);
 
   async function act(payload: Record<string, unknown>, done: string) {
     setError("");
@@ -136,10 +139,11 @@ export function AdminAiPanel() {
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(typeof json.error === "string" ? json.error : "Action failed.");
-        return;
+        return false;
       }
       setNotice(done);
       await load();
+      return true;
     } finally {
       setBusy("");
     }
@@ -239,6 +243,7 @@ export function AdminAiPanel() {
         </ul>
       ) : null}
       {section === "Training" ? <AdminAiTraining /> : null}
+      {section === "Social" ? <AdminSocialPanel /> : null}
       {section === "Blog/Content" ? (
         <div className="space-y-3">
           <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
@@ -290,7 +295,27 @@ export function AdminAiPanel() {
                 {item.kind.replace(/_/g, " ")} · {item.topic || "—"} · {item.status.replace(/_/g, " ")}
               </summary>
               {item.groundingIssues?.length ? <p className="mt-2 text-xs text-red-700">Unverified numbers: {item.groundingIssues.join(", ")} — edit before use.</p> : null}
-              <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-xs text-navy-800">{typeof item.body === "string" ? item.body : JSON.stringify(item.body, null, 2)}</pre>
+              {editing?.id === item.id ? (
+                <div className="mt-2 space-y-2">
+                  <input className="input w-full" value={editing.topic} onChange={(e) => setEditing({ ...editing, topic: e.target.value })} placeholder="Topic / title" />
+                  <textarea className="input h-72 w-full font-mono text-xs" value={editing.body} onChange={(e) => setEditing({ ...editing, body: e.target.value })} />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="btn-gold"
+                      disabled={Boolean(busy)}
+                      onClick={() => void act({ action: "edit_content", id: item.id, topic: editing.topic, body: editing.body }, "Draft saved.").then((ok) => ok && setEditing(null))}
+                    >
+                      Save
+                    </button>
+                    <button type="button" className="rounded-full border px-4 py-2 text-xs" onClick={() => setEditing(null)}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <pre className="mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-xs text-navy-800">{typeof item.body === "string" ? item.body : JSON.stringify(item.body, null, 2)}</pre>
+              )}
               {item.sources?.length ? (
                 <ul className="mt-2 space-y-0.5 text-xs">
                   {item.sources.map((src) => (
@@ -309,6 +334,26 @@ export function AdminAiPanel() {
                   </button>
                   <button type="button" className="rounded-full border px-4 py-2 text-xs" onClick={() => void act({ action: "decide_content", id: item.id, status: "rejected" }, "Rejected.")}>
                     Reject
+                  </button>
+                </div>
+              ) : null}
+              {editing?.id !== item.id ? (
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    className="rounded-full border px-4 py-2 text-xs"
+                    onClick={() => setEditing({ id: item.id, topic: item.topic || "", body: typeof item.body === "string" ? item.body : JSON.stringify(item.body, null, 2) })}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-red-300 px-4 py-2 text-xs text-red-700"
+                    onClick={() => {
+                      if (window.confirm("Delete this draft permanently?")) void act({ action: "delete_content", id: item.id }, "Draft deleted.");
+                    }}
+                  >
+                    Delete
                   </button>
                 </div>
               ) : null}

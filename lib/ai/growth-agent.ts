@@ -134,6 +134,25 @@ export async function decideContent(input: { id: string; status: "approved" | "r
   return { ok: true as const };
 }
 
+/** Owner edits a draft's text (body is stored as plain text after editing). */
+export async function editContent(input: { id: string; topic?: string; body: string; actor: string }) {
+  const db = await getDb();
+  const set: Record<string, unknown> = { body: input.body.slice(0, 50_000), groundingIssues: [], editedBy: input.actor, editedAt: new Date().toISOString() };
+  if (typeof input.topic === "string") set.topic = input.topic.slice(0, 200);
+  const res = await db.collection("ai_content").updateOne({ id: input.id }, { $set: set });
+  if (!res.matchedCount) return { error: "Draft not found." as const };
+  await db.collection("ai_audit").insertOne({ at: new Date().toISOString(), action: "content_edit", contentId: input.id, actor: input.actor });
+  return { ok: true as const };
+}
+
+export async function deleteContent(input: { id: string; actor: string }) {
+  const db = await getDb();
+  const res = await db.collection("ai_content").deleteOne({ id: input.id });
+  if (!res.deletedCount) return { error: "Draft not found." as const };
+  await db.collection("ai_audit").insertOne({ at: new Date().toISOString(), action: "content_delete", contentId: input.id, actor: input.actor });
+  return { ok: true as const };
+}
+
 /** GA4 + Search Console + an optional Gemini narrative for the daily report. */
 export async function externalGrowthData(days = 7) {
   const [ga4, sc] = await Promise.all([ga4Summary(days).catch(() => ({ configured: false as const })), searchConsoleSummary(days).catch(() => ({ configured: false as const }))]);
