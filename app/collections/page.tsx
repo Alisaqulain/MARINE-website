@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { CollectionsStrip, type CollectionTile } from "@/components/CollectionsStrip";
 import { getProductCategory } from "@/lib/catalog";
 import { img } from "@/lib/images";
@@ -6,6 +7,11 @@ import { loadCategoryCatalog } from "@/lib/shop-categories";
 import { shopNowTree } from "@/lib/shop-now-data";
 import Image from "next/image";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Collections",
+  alternates: { canonical: "/collections" },
+};
 
 const tileArt: Record<string, { image: string; pos?: string }> = {
   "brass-binocular": { image: "/contact-us-slide.jpeg", pos: "50% 70%" },

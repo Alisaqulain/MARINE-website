@@ -21,6 +21,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { whatsAppChat } from "@/lib/company";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/custom-manufacturing" },
   title: "Custom Manufacturing",
   description:
     "Custom brass telescopes and binoculars manufactured in our own factory. Size, lens, finish, tripod, private label and wholesale programmes.",

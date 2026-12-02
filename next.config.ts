@@ -15,14 +15,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["mongodb"],
   async headers() {
-    return [
-      { source: "/:path*", headers: SECURITY_HEADERS },
-      // Canonical URL for every page (no query string, non-www) so Google stops counting duplicates.
-      {
-        source: "/:path((?!_next/|api/|social-media/).*)",
-        headers: [{ key: "Link", value: '<https://marinamuseinternational.com/:path>; rel="canonical"' }],
-      },
-    ];
+    // Canonical URLs are set per page with the Metadata API (alternates.canonical), not a global header.
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
   async redirects() {
     return [

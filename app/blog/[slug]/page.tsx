@@ -33,7 +33,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await findPublishedPost(slug);
-  return { title: post?.title ?? "Blog", description: post?.excerpt };
+  return { title: post?.title ?? "Blog", description: post?.excerpt, alternates: post ? { canonical: `/blog/${post.slug}` } : undefined };
 }
 
 /** A link to one of our product pages becomes a product box; anything else is a plain button. */

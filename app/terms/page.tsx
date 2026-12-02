@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PolicyDocument } from "@/components/PolicyDocument";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/terms" },
   title: "Terms of Service",
   description:
     "Terms of Service for Marina Muse International — products, pricing, payments, shipping, wholesale orders, and use of the website.",

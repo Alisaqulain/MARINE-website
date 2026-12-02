@@ -19,10 +19,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const title = product?.name ?? "Product";
   const description = (product?.description || product?.story || title).slice(0, 160);
   const image = absoluteImage(product?.image) || absoluteImage("/newlogo.png");
+  // Unknown or deactivated slug: the page shows "Piece not found"; keep it out of the index (soft 404).
+  if (!product) return { title: "Product not found", robots: { index: false, follow: true } };
 
   return {
     title,
     description,
+    // /wholesale/product/[slug] re-exports this layout and shows the same product, so both point to /product/[slug].
+    alternates: { canonical: `/product/${slug}` },
     openGraph: {
       title: `${title} · Marina Muse International`,
       description,

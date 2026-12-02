@@ -1,8 +1,16 @@
 import { ProductCard } from "@/components/ProductCard";
 import { getCollection, productsByCollection } from "@/lib/products";
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const collection = getCollection(slug);
+  if (!collection) return {};
+  return { title: collection.name, description: collection.description, alternates: { canonical: `/collections/${slug}` } };
+}
 
 export default async function CollectionDetail({
   params,

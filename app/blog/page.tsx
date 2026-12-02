@@ -9,6 +9,7 @@ import { BannerHero } from "@/components/BannerHero";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/blog" },
   title: "Blog",
   description: "Tips, stories and guides from the world of brass, travel and timeless craftsmanship.",
 };

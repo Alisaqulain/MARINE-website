@@ -4,6 +4,7 @@ import { Box, Container, Factory, FileText, Globe, Handshake, Home, MapPin, Plan
 import { BannerHero } from "@/components/BannerHero";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/shipping" },
   title: "Shipping",
   description:
     "Marina Muse books worldwide air parcels through ShipGlobal — DHL, FedEx, TNT and UPS — plus sea freight from India.",

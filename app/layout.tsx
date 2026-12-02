@@ -3,10 +3,8 @@ import "./globals.css";
 import { AppShell } from "@/components/AppShell";
 import { Providers } from "@/components/Providers";
 
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || process.env.AUTH_URL || "https://marinamuseinternational.com").replace(
-  /\/$/,
-  ""
-);
+// Canonical / Open Graph base: always the public non-www domain (AUTH_URL can be localhost or www).
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "https://marinamuseinternational.com").replace(/\/$/, "").replace("://www.", "://");
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

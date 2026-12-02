@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { PolicyDocument } from "@/components/PolicyDocument";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/privacy" },
   title: "Privacy Policy",
   description:
     "How Marina Muse International collects, uses, and protects personal information, including orders, accounts, and AI Agent messages.",

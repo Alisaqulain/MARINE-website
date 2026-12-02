@@ -3,6 +3,7 @@ import { PolicyDocument } from "@/components/PolicyDocument";
 import { company } from "@/lib/company";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/data-deletion" },
   title: "User Data Deletion Policy",
   description:
     "How to request deletion of your Marina Muse International account and eligible personal information.",

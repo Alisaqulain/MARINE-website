@@ -1,5 +1,11 @@
 import { ShopNowCatalog } from "@/components/ShopNowCatalog";
 import { WholesalePageBanner } from "@/components/WholesalePageBanner";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Wholesale",
+  alternates: { canonical: "/wholesale" }, // login-only for visitors (middleware), so it is not in the sitemap
+};
 
 export default function WholesalePage() {
   return (
