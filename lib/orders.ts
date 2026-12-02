@@ -65,6 +65,8 @@ export type OrderRecord = {
   sessionId?: string;
   /** GA4 Measurement Protocol purchase event was accepted. */
   analyticsSent?: boolean;
+  /** Set by the admin when the order is cancelled or refunded (the money itself is refunded in PayPal/Razorpay). */
+  closed?: { kind: "cancelled" | "refunded"; at: string; by: string; note?: string };
 };
 
 export function defaultTracking(): OrderTracking {
@@ -159,6 +161,36 @@ export async function getOrderDurable(id: string) {
   } catch {
     return null;
   }
+}
+
+/** Admin: mark an order cancelled / refunded, or clear that mark (kind = null). Audited. */
+export async function setOrderClosed(id: string, kind: "cancelled" | "refunded" | null, actor: string, note?: string) {
+  const { getDb } = await import("@/lib/mongodb");
+  const db = await getDb();
+  const closed = kind ? { kind, at: new Date().toISOString(), by: actor, ...(note ? { note: note.slice(0, 300) } : {}) } : null;
+  const res = await db.collection("orders").updateOne({ id }, closed ? { $set: { closed } } : { $unset: { closed: "" } });
+  if (!res.matchedCount) return false;
+  const cached = store().get(id);
+  if (cached) {
+    if (closed) cached.closed = closed;
+    else delete cached.closed;
+  }
+  await db.collection("ai_audit").insertOne({ at: new Date().toISOString(), action: "admin_order_closed", actor, orderId: id, kind });
+  return true;
+}
+
+/** Admin: delete an order. A full copy is kept in `orders_deleted` so it can be restored if needed. */
+export async function deleteOrder(id: string, actor: string) {
+  const { getDb } = await import("@/lib/mongodb");
+  const db = await getDb();
+  const doc = await db.collection("orders").findOne({ id });
+  if (!doc) return false;
+  const { _id: _ignored, ...order } = doc;
+  await db.collection("orders_deleted").insertOne({ ...order, deletedAt: new Date().toISOString(), deletedBy: actor });
+  await db.collection("orders").deleteOne({ id });
+  store().delete(id);
+  await db.collection("ai_audit").insertOne({ at: new Date().toISOString(), action: "admin_order_deleted", actor, orderId: id });
+  return true;
 }
 
 const escapeRegex = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -278,8 +310,9 @@ export function pricedItems(lines: { slug: string; qty: number; b2b?: boolean }[
 }
 
 export function publicOrder(order: OrderRecord) {
-  const { token: _token, shipment: _shipment, ...rest } = order;
-  return rest;
+  const { token: _token, shipment: _shipment, closed, ...rest } = order;
+  // Customers see only the Cancelled/Refunded label and date, never which admin set it.
+  return closed ? { ...rest, closed: { kind: closed.kind, at: closed.at } } : rest;
 }
 
 export async function listRecentOrders(limit = 40): Promise<OrderRecord[]> {

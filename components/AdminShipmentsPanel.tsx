@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { countryName } from "@/lib/countries";
 import { AdminOrdersPanel } from "@/components/AdminOrdersPanel";
+import { AdminPager, PAGE_SIZE } from "@/components/AdminPager";
 
 type Stage = "" | "processing" | "in_transit" | "out_for_delivery" | "delivered";
 
@@ -24,6 +25,7 @@ type ShipmentRow = {
   stageUpdatedAt: string;
   items: number;
   paidAt: string;
+  closed: string;
 };
 
 type TabId = "to-ship" | "in-transit" | "delivered" | "problems";
@@ -37,7 +39,7 @@ const STAGE_LABEL: Record<string, string> = {
 
 /** Paid orders only; which shipping tab each one belongs to. */
 function tabOf(row: ShipmentRow): TabId | null {
-  if (row.status !== "paid") return null;
+  if (row.status !== "paid" || row.closed) return null; // cancelled / refunded orders are not shipped
   if (row.stage === "delivered") return "delivered";
   if (!row.trackingNumber) return row.shipmentError ? "problems" : "to-ship";
   return "in-transit";
@@ -66,6 +68,19 @@ export function AdminShipmentsPanel() {
   const [tab, setTab] = useState<TabId>("to-ship");
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState<"shipments" | "orders">("shipments");
+  const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [tab]);
+
+  async function remove(orderId: string) {
+    if (!window.confirm(`Delete order ${orderId} permanently from the list? (A backup copy is kept.)`)) return;
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderId)}`, { method: "DELETE" });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(typeof data.error === "string" ? data.error : "Could not delete the order.");
+      return;
+    }
+    await load();
+  }
 
   async function load() {
     const res = await fetch("/api/admin/shipments", { cache: "no-store" });
@@ -265,7 +280,7 @@ export function AdminShipmentsPanel() {
                 </td>
               </tr>
             ) : (
-              rows.map((item) => (
+              rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((item) => (
                 <tr key={item.id} className="border-b border-[#f0f0f0] align-top">
                   <td className="px-4 py-3">
                     <p className="font-medium text-navy-900">{item.id}</p>
@@ -294,7 +309,11 @@ export function AdminShipmentsPanel() {
                     ) : (
                       <span className="text-navy-500">Not booked</span>
                     )}
-                    {item.shipmentError ? <p className="mt-1 max-w-xs text-xs text-red-700">{item.shipmentError}</p> : null}
+                    {item.shipmentError ? (
+                      <p className="mt-1 max-w-xs text-xs text-red-700">
+                        Last booking attempt failed: {item.shipmentError} <span className="text-navy-500">(cleared when a booking succeeds)</span>
+                      </p>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3">
                     {item.trackingNumber || item.stage === "delivered" ? (
@@ -347,6 +366,9 @@ export function AdminShipmentsPanel() {
                         Mark delivered
                       </button>
                     ) : null}
+                    <button type="button" className="ml-3 text-xs font-semibold text-red-700 underline" disabled={busy === item.id} onClick={() => void remove(item.id)}>
+                      Delete
+                    </button>
                   </td>
                 </tr>
               ))
@@ -354,7 +376,8 @@ export function AdminShipmentsPanel() {
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-navy-500">Shows the latest 200 orders. Unpaid and failed payments are not listed.</p>
+      <AdminPager page={page} total={rows.length} onPage={setPage} />
+      <p className="text-xs text-navy-500">Shows the latest 200 orders. Unpaid, failed, cancelled and refunded orders are not listed here (see All orders).</p>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { countryName } from "@/lib/countries";
+import { AdminPager, PAGE_SIZE } from "@/components/AdminPager";
 
 type OrderRow = {
   id: string;
@@ -25,12 +26,15 @@ type OrderRow = {
   trackingNumber: string;
   trackingUrl: string;
   emailSent: boolean;
+  closed: "" | "cancelled" | "refunded";
+  closedAt: string;
 };
 
-type Filter = "all" | "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled";
+type Filter = "all" | "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
 
 /** One status per order, as the customer sees it: payment first, then the delivery stage. */
 function statusOf(o: OrderRow): Exclude<Filter, "all"> {
+  if (o.closed) return o.closed;
   if (o.status === "failed") return "cancelled";
   if (o.status !== "paid") return "pending";
   if (o.stage === "delivered") return "delivered";
@@ -47,6 +51,7 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "shipped", label: "Shipped" },
   { id: "delivered", label: "Delivered" },
   { id: "cancelled", label: "Cancelled" },
+  { id: "refunded", label: "Refunded" },
 ];
 const LABEL: Record<string, string> = Object.fromEntries(FILTERS.map((f) => [f.id, f.label]));
 const PILL: Record<string, string> = {
@@ -56,6 +61,7 @@ const PILL: Record<string, string> = {
   shipped: "bg-sky-100 text-sky-800",
   delivered: "bg-emerald-600 text-white",
   cancelled: "bg-red-100 text-red-700",
+  refunded: "bg-purple-100 text-purple-800",
 };
 
 function when(iso: string) {
@@ -78,6 +84,29 @@ export function AdminOrdersPanel() {
   const [checking, setChecking] = useState("");
   // "Mark as paid manually" only appears after PayPal could not confirm the payment for that order.
   const [manualFor, setManualFor] = useState("");
+  const [page, setPage] = useState(1);
+
+  async function orderAction(id: string, init: RequestInit, confirmText: string) {
+    if (!window.confirm(confirmText)) return;
+    const res = await fetch(`/api/admin/orders/${encodeURIComponent(id)}`, init);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      window.alert(typeof data.error === "string" ? data.error : "Could not update the order.");
+      return;
+    }
+    if (init.method === "DELETE") setOpen("");
+    await load();
+  }
+  const close = (id: string, kind: "cancelled" | "refunded" | null) =>
+    orderAction(
+      id,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(kind ? { action: "close", kind } : { action: "reopen" }) },
+      kind === "refunded"
+        ? `Mark ${id} as REFUNDED? Do the actual refund in PayPal/Razorpay first. The customer will see "Refunded" on Track Order.`
+        : kind === "cancelled"
+          ? `Mark ${id} as CANCELLED? The customer will see "Cancelled" on Track Order.`
+          : `Remove the Cancelled/Refunded mark from ${id}?`,
+    );
 
   async function load() {
     setLoading(true);
@@ -104,6 +133,8 @@ export function AdminOrdersPanel() {
         (!q || [o.id, o.name, o.email, o.phone, o.city].some((v) => String(v || "").toLowerCase().includes(q)))
     );
   }, [items, filter, query]);
+  useEffect(() => setPage(1), [filter, query]);
+  const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   return (
     <div>
@@ -174,7 +205,7 @@ export function AdminOrdersPanel() {
                 </td>
               </tr>
             ) : (
-              rows.flatMap((o) => {
+              pageRows.flatMap((o) => {
                 const st = statusOf(o);
                 const qty = o.items.reduce((n, i) => n + (Number(i.qty) || 0), 0);
                 const row = (
@@ -301,7 +332,33 @@ export function AdminOrdersPanel() {
                               Mark as paid manually
                             </button>
                           ) : null}
-                          {o.status === "paid" && !o.trackingNumber ? (
+                          {o.closedAt ? <p className="text-navy-700">{LABEL[st]} {when(o.closedAt)}</p> : null}
+                          <div className="mt-3 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
+                            {!o.closed ? (
+                              <>
+                                <button type="button" onClick={() => void close(o.id, "cancelled")} className="rounded-full border border-red-300 px-3 py-1 text-xs font-semibold text-red-700">
+                                  Mark cancelled
+                                </button>
+                                {o.status === "paid" ? (
+                                  <button type="button" onClick={() => void close(o.id, "refunded")} className="rounded-full border border-purple-300 px-3 py-1 text-xs font-semibold text-purple-800">
+                                    Mark refunded
+                                  </button>
+                                ) : null}
+                              </>
+                            ) : (
+                              <button type="button" onClick={() => void close(o.id, null)} className="rounded-full border px-3 py-1 text-xs font-semibold text-navy-800">
+                                Undo {LABEL[st]}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => void orderAction(o.id, { method: "DELETE" }, `Delete order ${o.id} permanently from the list? (A backup copy is kept.)`)}
+                              className="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white"
+                            >
+                              Delete order
+                            </button>
+                          </div>
+                          {o.status === "paid" && !o.closed && !o.trackingNumber ? (
                             <p className="mt-1 text-xs text-navy-500">Book the parcel in Shipping → Book on ShipGlobal.</p>
                           ) : null}
                         </div>
@@ -314,7 +371,8 @@ export function AdminOrdersPanel() {
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-navy-500">Click an order for details. Shows the latest 500 orders.</p>
+      <AdminPager page={page} total={rows.length} onPage={setPage} />
+      <p className="mt-2 text-xs text-navy-500">Click an order for details (cancel, refund, delete). Shows the latest 500 orders.</p>
     </div>
   );
 }

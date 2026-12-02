@@ -32,6 +32,8 @@ export async function GET() {
       trackingNumber: o.tracking?.trackingNumber ?? "",
       trackingUrl: o.tracking?.trackingUrl ?? "",
       emailSent: Boolean(o.emailSent),
+      closed: o.closed?.kind ?? "",
+      closedAt: o.closed?.at ?? "",
     })),
   });
 }

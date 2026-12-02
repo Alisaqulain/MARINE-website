@@ -22,6 +22,7 @@ function view(order: Awaited<ReturnType<typeof listRecentOrders>>[number]) {
     stageUpdatedAt: order.tracking?.updatedAt ?? "",
     items: Array.isArray(order.items) ? order.items.reduce((n, i) => n + (Number(i.qty) || 0), 0) : 0,
     paidAt: order.paidAt ?? "",
+    closed: order.closed?.kind ?? "",
   };
 }
 
@@ -58,6 +59,7 @@ export async function POST(req: Request) {
   const orderId = String(body?.orderId ?? "");
   const order = await getOrderDurable(orderId);
   if (!order) return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  if (order.closed) return NextResponse.json({ error: `This order is ${order.closed.kind}; it cannot be shipped.` }, { status: 409 });
   if (order.status !== "paid") {
     return NextResponse.json({ error: "Only paid orders can be booked with ShipGlobal." }, { status: 400 });
   }

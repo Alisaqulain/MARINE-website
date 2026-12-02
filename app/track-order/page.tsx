@@ -16,6 +16,7 @@ type TrackOrder = {
     trackingUrl?: string;
     stage?: string;
   };
+  closed?: { kind: "cancelled" | "refunded"; at: string };
 };
 
 export default function TrackOrderPage() {
@@ -63,8 +64,11 @@ function TrackOrderContent() {
     setLoading(false);
   }
 
-  const stageLabel =
-    order && order.status !== "paid"
+  const stageLabel = order?.closed
+    ? order.closed.kind === "refunded"
+      ? "Refunded"
+      : "Cancelled"
+    : order && order.status !== "paid"
       ? order.status === "failed"
         ? "Payment failed"
         : "Awaiting payment"
@@ -96,7 +100,14 @@ function TrackOrderContent() {
               </Link>{" "}
               for {order.name}. Tracking updates usually appear within 24 hours of handover.
             </p>
-            {order.tracking?.trackingNumber ? (
+            {order.closed ? (
+              <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${order.closed.kind === "refunded" ? "bg-purple-50 text-purple-800" : "bg-red-50 text-red-700"}`}>
+                {order.closed.kind === "refunded"
+                  ? `Refunded on ${new Date(order.closed.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}. The refund usually reaches your account in 5–7 working days.`
+                  : `This order was cancelled on ${new Date(order.closed.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`}
+              </p>
+            ) : null}
+            {order.tracking?.trackingNumber && !order.closed ? (
               <p className="mt-3 text-sm text-navy-800">
                 {order.tracking.carrier ? `${order.tracking.carrier}: ` : ""}
                 {order.tracking.trackingUrl ? (
@@ -109,7 +120,7 @@ function TrackOrderContent() {
               </p>
             ) : null}
             <ul className="mt-6 space-y-3 text-sm text-navy-700">
-              {timeline.map((step) => (
+              {(order.closed ? [] : timeline).map((step) => (
                 <li key={step.label} className="flex justify-between border-b border-[#eee7db] pb-2 last:border-0">
                   <span>{step.label}</span>
                   <span className={step.done ? "text-[#8C6E28]" : "text-navy-500"}>{step.done ? "Complete" : "Pending"}</span>

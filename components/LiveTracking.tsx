@@ -8,7 +8,15 @@ type Result = {
   id: string;
   status: string;
   tracking?: { trackingNumber?: string; trackingUrl?: string; stage?: string };
+  closed?: { kind: "cancelled" | "refunded"; at: string };
 };
+
+function closedLine(order: Result) {
+  if (!order.closed) return "";
+  const d = new Date(order.closed.at);
+  const on = Number.isNaN(d.getTime()) ? "" : ` on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
+  return order.closed.kind === "refunded" ? `Refunded${on}. The refund usually reaches your account in 5–7 working days.` : `Cancelled${on}.`;
+}
 
 const STAGE: Record<string, string> = {
   processing: "Processing",
@@ -18,6 +26,7 @@ const STAGE: Record<string, string> = {
 };
 
 function statusLine(order: Result) {
+  if (order.closed) return order.closed.kind === "refunded" ? "Refunded" : "Cancelled";
   if (order.status !== "paid") return order.status === "pending" ? "Awaiting payment" : "Not shipped";
   if (order.tracking?.stage) return STAGE[order.tracking.stage] ?? "In transit";
   return order.tracking?.trackingNumber ? "In transit" : "Preparing to ship";
@@ -91,9 +100,13 @@ export function LiveTracking() {
         {order ? (
           <div className="mt-4 rounded-2xl bg-white p-4 text-sm shadow-sm">
             <p className="font-medium text-navy-900">
-              Order {order.id}: <span className="text-[#8C6E28]">{statusLine(order)}</span>
+              Order {order.id}:{" "}
+              <span className={order.closed ? (order.closed.kind === "refunded" ? "text-purple-700" : "text-red-700") : "text-[#8C6E28]"}>{statusLine(order)}</span>
             </p>
-            {order.tracking?.trackingNumber ? (
+            {order.closed ? (
+              <p className={`mt-2 rounded-lg px-3 py-2 font-medium ${order.closed.kind === "refunded" ? "bg-purple-50 text-purple-800" : "bg-red-50 text-red-700"}`}>{closedLine(order)}</p>
+            ) : null}
+            {order.tracking?.trackingNumber && !order.closed ? (
               <p className="mt-1 text-navy-600">
                 Waybill{" "}
                 <a
