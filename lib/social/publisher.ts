@@ -1,4 +1,4 @@
-import { istNow, meta, PLATFORMS, socialEnabled, youtube } from "@/lib/social/config";
+import { istNow, livePublishingApproved, meta, PLATFORMS, socialEnabled, youtube } from "@/lib/social/config";
 import { planDay, publicVideoUrl, renderFor } from "@/lib/social/content";
 import { processPending, pollYoutubeComments } from "@/lib/social/engage";
 import { facebookPost, instagramPost, isTemporary, postStats } from "@/lib/social/meta";
@@ -10,6 +10,7 @@ const MAX_ATTEMPTS = 3;
 
 async function publishOne(item: SocialContent) {
   if (!socialEnabled(item.platform)) throw new Error(`${item.platform} is not enabled (SOCIAL_ENABLED).`);
+  if (item.platform !== "youtube" && !livePublishingApproved()) throw new Error("Live publishing is locked until the owner approves the test results (SOCIAL_LIVE_PUBLISHING_APPROVED).");
   const needsVideo = item.format === "reel" || item.format === "short" || item.format === "video";
   if (needsVideo && !item.videoFile) {
     await renderFor(item);

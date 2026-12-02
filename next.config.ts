@@ -15,10 +15,26 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   serverExternalPackages: ["mongodb"],
   async headers() {
-    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+    return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
+      // Canonical URL for every page (no query string, non-www) so Google stops counting duplicates.
+      {
+        source: "/:path((?!_next/|api/|social-media/).*)",
+        headers: [{ key: "Link", value: '<https://marinamuseinternational.com/:path>; rel="canonical"' }],
+      },
+    ];
   },
   async redirects() {
-    return [{ source: "/shop", destination: "/retail", permanent: false }];
+    return [
+      // One canonical host for Google: www → non-www, permanent (301/308).
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.marinamuseinternational.com" }],
+        destination: "https://marinamuseinternational.com/:path*",
+        permanent: true,
+      },
+      { source: "/shop", destination: "/retail", permanent: false },
+    ];
   },
   images: {
     qualities: [75, 95],

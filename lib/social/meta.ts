@@ -184,8 +184,8 @@ export async function postStats(platform: "facebook" | "instagram", postId: stri
 
 export async function pingMeta() {
   const out: { facebook: string; instagram: string; facebookOk: boolean; instagramOk: boolean; followers: { facebook?: number; instagram?: number } } = {
-    facebook: "Not configured (META_PAGE_ID, META_PAGE_ACCESS_TOKEN).",
-    instagram: "Not configured (INSTAGRAM_BUSINESS_ACCOUNT_ID).",
+    facebook: "Not configured (SOCIAL_META_PAGE_ID, SOCIAL_META_PAGE_TOKEN).",
+    instagram: "Not configured (SOCIAL_INSTAGRAM_ACCOUNT_ID).",
     facebookOk: false,
     instagramOk: false,
     followers: {},

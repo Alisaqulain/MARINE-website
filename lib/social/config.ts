@@ -16,11 +16,18 @@ export function socialEnabled(platform: Platform) {
   return env("SOCIAL_ENABLED").toLowerCase().split(/[\s,]+/).includes(platform);
 }
 
+/** Owner's final sign-off after testing. Until then: no Facebook/Instagram posts, YouTube uploads only as Private. */
+export function livePublishingApproved() {
+  return env("SOCIAL_LIVE_PUBLISHING_APPROVED").toLowerCase() === "true";
+}
+
 export function publishMode(): "approval" | "auto" {
-  return env("SOCIAL_PUBLISH_MODE").toLowerCase() === "auto" ? "auto" : "approval";
+  // Automatic publishing needs separate written approval on top of the live sign-off.
+  return livePublishingApproved() && env("SOCIAL_PUBLISH_MODE").toLowerCase() === "auto" ? "auto" : "approval";
 }
 
 export function replyMode(): "approval" | "auto" | "off" {
+  if (!livePublishingApproved()) return "off";
   const v = env("SOCIAL_REPLY_MODE").toLowerCase();
   return v === "auto" ? "auto" : v === "approval" ? "approval" : "off";
 }
@@ -51,14 +58,14 @@ export function dailyTarget(): Record<Platform, number> {
 }
 
 export const meta = {
-  graph: () => `https://graph.facebook.com/${env("META_GRAPH_VERSION") || "v23.0"}`,
-  pageId: () => env("META_PAGE_ID"),
-  pageToken: () => env("META_PAGE_ACCESS_TOKEN"),
-  igUserId: () => env("INSTAGRAM_BUSINESS_ACCOUNT_ID"),
-  appSecret: () => env("META_APP_SECRET"),
+  graph: () => `https://graph.facebook.com/${env("SOCIAL_META_GRAPH_VERSION") || "v23.0"}`,
+  pageId: () => env("SOCIAL_META_PAGE_ID"),
+  pageToken: () => env("SOCIAL_META_PAGE_TOKEN"),
+  igUserId: () => env("SOCIAL_INSTAGRAM_ACCOUNT_ID"),
+  appSecret: () => env("SOCIAL_META_APP_SECRET"),
   verifyToken: () => env("SOCIAL_WEBHOOK_VERIFY_TOKEN"),
-  configured: () => Boolean(env("META_PAGE_ID") && env("META_PAGE_ACCESS_TOKEN")),
-  igConfigured: () => Boolean(env("INSTAGRAM_BUSINESS_ACCOUNT_ID") && env("META_PAGE_ACCESS_TOKEN")),
+  configured: () => Boolean(env("SOCIAL_META_PAGE_ID") && env("SOCIAL_META_PAGE_TOKEN")),
+  igConfigured: () => Boolean(env("SOCIAL_INSTAGRAM_ACCOUNT_ID") && env("SOCIAL_META_PAGE_TOKEN")),
 };
 
 export const youtube = {
@@ -67,7 +74,7 @@ export const youtube = {
   refreshToken: () => env("YOUTUBE_REFRESH_TOKEN"),
   channelId: () => env("YOUTUBE_CHANNEL_ID"),
   /** private | unlisted | public. Until Google's API audit passes, YouTube forces uploads to private anyway. */
-  privacy: () => (["private", "unlisted", "public"].includes(env("YOUTUBE_PRIVACY")) ? env("YOUTUBE_PRIVACY") : "private"),
+  privacy: () => (livePublishingApproved() && ["private", "unlisted", "public"].includes(env("YOUTUBE_PRIVACY")) ? env("YOUTUBE_PRIVACY") : "private"),
   playlistId: () => env("YOUTUBE_PLAYLIST_ID"),
   categoryId: () => env("YOUTUBE_CATEGORY_ID") || "26", // 26 = Howto & Style
   configured: () => Boolean(env("YOUTUBE_CLIENT_ID") && env("YOUTUBE_CLIENT_SECRET") && env("YOUTUBE_REFRESH_TOKEN")),
