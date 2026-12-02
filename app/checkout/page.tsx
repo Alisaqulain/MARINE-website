@@ -144,8 +144,8 @@ function CheckoutForm() {
       <aside className="sticky top-[calc(var(--site-nav)+1rem)] h-fit self-start rounded-2xl border border-cream-300/80 bg-white p-6 shadow-soft">
         <h2 className="font-serif text-2xl text-navy-900">Order summary</h2>
         <ul className="mt-4 divide-y divide-cream-300 border-b border-cream-300 pb-4">
-          {items.map(({ product, qty, personalisation, message, unitPrice }) => (
-            <li key={`${product.slug}-${personalisation ?? ""}-${message ?? ""}`} className="flex justify-between gap-3 py-3 text-sm first:pt-0">
+          {items.map(({ product, qty, personalisation, message, variant, unitPrice }) => (
+            <li key={`${product.slug}-${variant ?? ""}-${personalisation ?? ""}-${message ?? ""}`} className="flex justify-between gap-3 py-3 text-sm first:pt-0">
               <span className="min-w-0 text-navy-800">
                 {product.name} × {qty}      
                 {personalisation === "yes" ? (

@@ -131,6 +131,8 @@ export type AdminProduct = {
   colors?: string[];
   materials?: string[];
   sizes?: string[];
+  /** Etsy-style priced options (e.g. Size: 12 inch / 18 inch with their own Customer + Wholesale price). */
+  variation?: import("@/lib/variations").Variation;
   images?: { url: string; name: string; color: string; text: string; textX?: number; textY?: number; adjust?: AdminProduct["imageAdjust"] }[];
   tags?: string[];
   /** Regional shelf prices in USD. `price` is Everywhere else. */

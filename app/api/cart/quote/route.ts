@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
   if (!rateLimit(`cart-quote:${ip}`, 60)) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
   const body = await req.json().catch(() => null);
-  type Line = { slug: string; qty: number; b2b?: boolean; personalisation?: string };
+  type Line = { slug: string; qty: number; b2b?: boolean; personalisation?: string; variant?: string };
   const lines: Line[] = (Array.isArray(body?.lines) ? (body.lines as unknown[]) : [])
     .slice(0, 50)
     .filter((line): line is Line => Boolean(line && typeof (line as { slug?: unknown }).slug === "string"));
@@ -30,6 +30,7 @@ export async function POST(req: Request) {
         slug: line.slug,
         b2b: Boolean(line.b2b),
         personalisation: line.personalisation === "yes" ? "yes" : line.personalisation === "no" ? "no" : undefined,
+        variant: typeof line.variant === "string" ? line.variant : undefined,
         available: Boolean(item),
         unitPrice: item ? item.unitPrice : null,
         name: item?.name,

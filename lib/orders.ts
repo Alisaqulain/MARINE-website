@@ -3,6 +3,7 @@ import { getProduct, stockFor } from "@/lib/products";
 import { getStorefrontProduct } from "@/lib/storefront-catalog";
 import { company, companyWhatsApp } from "@/lib/company";
 import { countryName } from "@/lib/countries";
+import { findOption, optionFactor, scaled } from "@/lib/variations";
 
 export type OrderItem = {
   slug: string;
@@ -12,6 +13,8 @@ export type OrderItem = {
   b2b?: boolean;
   personalisation?: "yes" | "no";
   message?: string;
+  /** Chosen variation option, e.g. "Size: 18 inch". */
+  variant?: string;
 };
 
 export type OrderTrackingStage = "processing" | "in_transit" | "out_for_delivery" | "delivered";
@@ -254,7 +257,7 @@ export async function markPaidOnce(order: OrderRecord, fields: { paypalCaptureId
 }
 
 export async function pricedItemsAsync(
-  lines: { slug: string; qty: number; b2b?: boolean; personalisation?: string; message?: string }[],
+  lines: { slug: string; qty: number; b2b?: boolean; personalisation?: string; message?: string; variant?: string }[],
   region: PriceRegion = "other"
 ) {
   const items: OrderItem[] = [];
@@ -265,6 +268,10 @@ export async function pricedItemsAsync(
     if (line.b2b ? product.b2bOutOfScope : product.b2cOutOfStock) continue;
     const stock = stockFor(product, Boolean(line.b2b));
     if (stock != null && stock <= 0) continue;
+    // Listings with variations need a valid option; its own price and quantity apply.
+    const option = findOption(product.variation, typeof line.variant === "string" ? line.variant : undefined);
+    if (product.variation?.options.length && !option) continue;
+    if (option?.quantity === 0) continue;
     const qty = Math.max(1, Math.floor(Number(line.qty) || 1));
     const personalisation = line.personalisation === "yes" || line.personalisation === "no" ? line.personalisation : undefined;
     const charge =
@@ -273,10 +280,12 @@ export async function pricedItemsAsync(
         : 0;
     const message = personalisation === "yes" ? String(line.message ?? "").trim().slice(0, 300) : undefined;
     // Same price the shop shows: wholesale lines use the wholesale price, sales already applied.
-    const unitPrice = (line.b2b ? regionalWholesalePrice(product, region) : regionalPrice(product, region)) + charge;
+    const shelf = line.b2b ? regionalWholesalePrice(product, region) : regionalPrice(product, region);
+    const unitPrice = scaled(shelf, optionFactor(product.variationBase, option, Boolean(line.b2b))) + charge;
     items.push({
       slug: product.slug,
-      name: product.name,
+      name: option && product.variation ? `${product.name} (${product.variation.name}: ${option.value})` : product.name,
+      variant: option?.value,
       qty,
       unitPrice,
       b2b: Boolean(line.b2b),

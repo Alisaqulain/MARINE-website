@@ -34,6 +34,7 @@ async function handlePATCH(req: Request, ctx: Ctx) {
     colors: extras.colors,
     materials: extras.materials,
     sizes: extras.sizes,
+    ...(extras.variation !== undefined ? { variation: extras.variation ?? undefined } : {}),
     images: extras.images,
     personalisationPrice: extras.personalisationPrice,
     b2cOutOfStock: extras.b2cOutOfStock,

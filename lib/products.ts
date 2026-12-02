@@ -65,6 +65,9 @@ export type Product = {
   colors?: string[];
   materials?: string[];
   sizes?: string[];
+  variation?: import("@/lib/variations").Variation;
+  /** The listing's own list prices (before sales): option prices scale from these. */
+  variationBase?: import("@/lib/variations").VariationBase;
   /** Named photos. Each color opens that photo; text is drawn on the image. */
   listingImages?: {
     url: string;

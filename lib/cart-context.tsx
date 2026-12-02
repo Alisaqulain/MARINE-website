@@ -25,6 +25,8 @@ export type CartLine = {
   priceIndia?: number;
   priceUs?: number;
   image?: string;
+  /** Chosen variation option (e.g. "18 inch"). */
+  variant?: string;
 };
 
 const minQty = (line: Pick<CartLine, "b2b">) => (line.b2b ? B2B_MIN_ORDER_QTY : 1);
@@ -36,6 +38,7 @@ type CartItem = {
   b2b: boolean;
   personalisation?: "yes" | "no";
   message?: string;
+  variant?: string;
   unitPrice: number;
 };
 
@@ -49,13 +52,16 @@ type AddOptions = {
   priceIndia?: number;
   priceUs?: number;
   image?: string;
+  variant?: string;
 };
+
+type LineRef = { personalisation?: "yes" | "no"; message?: string; variant?: string };
 
 type CartContextValue = {
   lines: CartLine[];
   add: (slug: string, qty?: number, opts?: AddOptions) => void;
-  remove: (slug: string, line?: { personalisation?: "yes" | "no"; message?: string }) => void;
-  setQty: (slug: string, qty: number, line?: { personalisation?: "yes" | "no"; message?: string }) => void;
+  remove: (slug: string, line?: LineRef) => void;
+  setQty: (slug: string, qty: number, line?: LineRef) => void;
   clear: () => void;
   count: number;
   items: CartItem[];
@@ -82,12 +88,13 @@ function makeLine(slug: string, qty: number, opts?: AddOptions): CartLine {
     priceIndia: opts?.priceIndia,
     priceUs: opts?.priceUs,
     image: opts?.image,
+    variant: opts?.variant || undefined,
   });
 }
 
 /** Same key the server quote uses for a bag line. */
-function quoteKey(line: { slug: string; b2b?: boolean; personalisation?: string }) {
-  return `${line.slug}|${line.b2b ? 1 : 0}|${line.personalisation ?? ""}`;
+function quoteKey(line: { slug: string; b2b?: boolean; personalisation?: string; variant?: string }) {
+  return `${line.slug}|${line.b2b ? 1 : 0}|${line.personalisation ?? ""}|${line.variant ?? ""}`;
 }
 
 function toItems(lines: CartLine[], region: PriceRegion, live: Record<string, number>, free: Record<string, boolean>): CartItem[] {
@@ -106,6 +113,7 @@ function toItems(lines: CartLine[], region: PriceRegion, live: Record<string, nu
       b2b: Boolean(l.b2b),
       personalisation: l.personalisation,
       message: l.message,
+      variant: l.variant,
       unitPrice: quoted != null ? quoted : unitPrice(product, l),
     });
   }
@@ -148,11 +156,11 @@ function productFromLine(line: CartLine): Product | undefined {
 function sameLine(
   item: CartLine,
   slug: string,
-  line?: { personalisation?: "yes" | "no"; message?: string }
+  line?: LineRef
 ) {
   if (item.slug !== slug) return false;
   if (!line) return true;
-  return item.personalisation === line.personalisation && (item.message ?? "") === (line.message ?? "");
+  return item.personalisation === line.personalisation && (item.message ?? "") === (line.message ?? "") && (item.variant ?? "") === (line.variant ?? "");
 }
 
 function unitPrice(product: Product, line: CartLine) {
@@ -208,11 +216,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Re-price the bag from the server whenever its contents or the visitor's region change.
   const quoteLines = JSON.stringify(
-    [...lines, ...(buyNowLine ? [buyNowLine] : [])].map((l) => ({ slug: l.slug, b2b: Boolean(l.b2b), personalisation: l.personalisation }))
+    [...lines, ...(buyNowLine ? [buyNowLine] : [])].map((l) => ({ slug: l.slug, b2b: Boolean(l.b2b), personalisation: l.personalisation, variant: l.variant }))
   );
   useEffect(() => {
     if (!ready) return;
-    const wanted = JSON.parse(quoteLines) as { slug: string; b2b: boolean; personalisation?: string }[];
+    const wanted = JSON.parse(quoteLines) as { slug: string; b2b: boolean; personalisation?: string; variant?: string }[];
     if (!wanted.length) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
@@ -223,7 +231,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         signal: controller.signal,
       })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data: { items?: { slug: string; b2b: boolean; personalisation?: string; unitPrice: number | null; freeShipping?: boolean }[] } | null) => {
+        .then((data: { items?: { slug: string; b2b: boolean; personalisation?: string; variant?: string; unitPrice: number | null; freeShipping?: boolean }[] } | null) => {
           if (!data?.items) return;
           const next: Record<string, number> = {};
           const nextFree: Record<string, boolean> = {};
@@ -253,7 +261,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setLines((prev) => {
           const next = makeLine(slug, qty, opts);
           const found = prev.find(
-            (l) => l.slug === slug && l.personalisation === next.personalisation && (l.message ?? "") === (next.message ?? "")
+            (l) => l.slug === slug && l.personalisation === next.personalisation && (l.message ?? "") === (next.message ?? "") && (l.variant ?? "") === (next.variant ?? "")
           );
           if (found) {
             return prev.map((l) =>

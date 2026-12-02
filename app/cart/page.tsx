@@ -26,8 +26,8 @@ export default function CartPage() {
       <div className="min-w-0">
         <h1 className="font-serif text-3xl md:text-4xl">Cart</h1>
         <ul className="mt-8 divide-y divide-cream-300">
-          {items.map(({ product, qty, b2b, personalisation, message, unitPrice }) => (
-            <li key={`${product.slug}-${personalisation ?? ""}-${message ?? ""}`} className="flex gap-3 py-6 sm:gap-4">
+          {items.map(({ product, qty, b2b, personalisation, message, variant, unitPrice }) => (
+            <li key={`${product.slug}-${variant ?? ""}-${personalisation ?? ""}-${message ?? ""}`} className="flex gap-3 py-6 sm:gap-4">
               <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-cream-200 sm:h-28 sm:w-28">
                 <Image src={product.image} alt="" fill className="object-cover" />
               </div>
@@ -50,7 +50,7 @@ export default function CartPage() {
                       className="px-3 py-1 disabled:cursor-not-allowed disabled:opacity-30"
                       disabled={b2b && qty <= B2B_MIN_ORDER_QTY}
                       aria-label="Decrease quantity"
-                      onClick={() => setQty(product.slug, qty - 1, { personalisation, message })}
+                      onClick={() => setQty(product.slug, qty - 1, { personalisation, message, variant })}
                     >
                       −
                     </button>
@@ -59,7 +59,7 @@ export default function CartPage() {
                       className="px-3 py-1 disabled:cursor-not-allowed disabled:opacity-30"
                       aria-label="Increase quantity"
                       disabled={product.quantity != null && product.quantity > 0 && qty >= product.quantity}
-                      onClick={() => setQty(product.slug, qty + 1, { personalisation, message })}
+                      onClick={() => setQty(product.slug, qty + 1, { personalisation, message, variant })}
                     >
                       +
                     </button>
@@ -69,7 +69,7 @@ export default function CartPage() {
                   )}
                   <button
                     className="text-sm text-navy-500 underline"
-                    onClick={() => remove(product.slug, { personalisation, message })}
+                    onClick={() => remove(product.slug, { personalisation, message, variant })}
                   >
                     Remove
                   </button>

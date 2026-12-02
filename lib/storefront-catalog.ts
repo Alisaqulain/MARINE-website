@@ -27,6 +27,8 @@ function adminToProduct(doc: AdminProduct): Product & { _createdAt?: number } {
     materials: doc.materials,
     colors: colorsFromImages(listingImages, doc.colors),
     sizes: doc.sizes,
+    variation: doc.variation ?? undefined,
+    variationBase: doc.variation ? { price: doc.price, wholesale: doc.wholesaleFrom } : undefined,
     quantity: doc.quantity,
     wholesaleQuantity: doc.wholesaleQuantity,
     b2cOutOfStock: doc.b2cOutOfStock,
