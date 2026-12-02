@@ -4,17 +4,20 @@ import { PackageSearch } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { OrderSteps } from "@/components/OrderSteps";
 
-type TimelineStep = { label: string; done: boolean };
 type TrackOrder = {
   id: string;
   name: string;
   status: string;
+  createdAt?: string;
+  paidAt?: string;
   tracking?: {
     carrier?: string;
     trackingNumber?: string;
     trackingUrl?: string;
     stage?: string;
+    updatedAt?: string;
   };
   closed?: { kind: "cancelled" | "refunded"; at: string };
 };
@@ -33,7 +36,6 @@ function TrackOrderContent() {
   const [orderId, setOrderId] = useState("");
   const [email, setEmail] = useState("");
   const [order, setOrder] = useState<TrackOrder | null>(null);
-  const [timeline, setTimeline] = useState<TimelineStep[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -56,7 +58,6 @@ function TrackOrderContent() {
         return;
       }
       setOrder(data.order);
-      setTimeline(data.timeline ?? []);
       setDone(true);
     } catch {
       setError("Something went wrong. Please try again.");
@@ -100,14 +101,10 @@ function TrackOrderContent() {
               </Link>{" "}
               for {order.name}. Tracking updates usually appear within 24 hours of handover.
             </p>
-            {order.closed ? (
-              <p className={`mt-3 rounded-lg px-3 py-2 text-sm font-medium ${order.closed.kind === "refunded" ? "bg-purple-50 text-purple-800" : "bg-red-50 text-red-700"}`}>
-                {order.closed.kind === "refunded"
-                  ? `Refunded on ${new Date(order.closed.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}. The refund usually reaches your account in 5–7 working days.`
-                  : `This order was cancelled on ${new Date(order.closed.at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}.`}
-              </p>
-            ) : null}
-            {order.tracking?.trackingNumber && !order.closed ? (
+            <div className="mt-6">
+              <OrderSteps order={order} />
+            </div>
+            {order.tracking?.trackingNumber ? (
               <p className="mt-3 text-sm text-navy-800">
                 {order.tracking.carrier ? `${order.tracking.carrier}: ` : ""}
                 {order.tracking.trackingUrl ? (
@@ -119,21 +116,12 @@ function TrackOrderContent() {
                 )}
               </p>
             ) : null}
-            <ul className="mt-6 space-y-3 text-sm text-navy-700">
-              {(order.closed ? [] : timeline).map((step) => (
-                <li key={step.label} className="flex justify-between border-b border-[#eee7db] pb-2 last:border-0">
-                  <span>{step.label}</span>
-                  <span className={step.done ? "text-[#8C6E28]" : "text-navy-500"}>{step.done ? "Complete" : "Pending"}</span>
-                </li>
-              ))}
-            </ul>
             <button
               type="button"
               className="btn-navy mt-8"
               onClick={() => {
                 setDone(false);
                 setOrder(null);
-                setTimeline([]);
               }}
             >
               Track another order

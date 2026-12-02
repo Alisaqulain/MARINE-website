@@ -3,20 +3,17 @@
 import { PackageSearch } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { OrderSteps } from "@/components/OrderSteps";
 
 type Result = {
   id: string;
   status: string;
-  tracking?: { trackingNumber?: string; trackingUrl?: string; stage?: string };
+  createdAt?: string;
+  paidAt?: string;
+  tracking?: { trackingNumber?: string; trackingUrl?: string; stage?: string; updatedAt?: string };
   closed?: { kind: "cancelled" | "refunded"; at: string };
 };
 
-function closedLine(order: Result) {
-  if (!order.closed) return "";
-  const d = new Date(order.closed.at);
-  const on = Number.isNaN(d.getTime()) ? "" : ` on ${d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`;
-  return order.closed.kind === "refunded" ? `Refunded${on}. The refund usually reaches your account in 5–7 working days.` : `Cancelled${on}.`;
-}
 
 const STAGE: Record<string, string> = {
   processing: "Processing",
@@ -103,10 +100,10 @@ export function LiveTracking() {
               Order {order.id}:{" "}
               <span className={order.closed ? (order.closed.kind === "refunded" ? "text-purple-700" : "text-red-700") : "text-[#8C6E28]"}>{statusLine(order)}</span>
             </p>
-            {order.closed ? (
-              <p className={`mt-2 rounded-lg px-3 py-2 font-medium ${order.closed.kind === "refunded" ? "bg-purple-50 text-purple-800" : "bg-red-50 text-red-700"}`}>{closedLine(order)}</p>
-            ) : null}
-            {order.tracking?.trackingNumber && !order.closed ? (
+            <div className="mt-4">
+              <OrderSteps order={order} />
+            </div>
+            {order.tracking?.trackingNumber ? (
               <p className="mt-1 text-navy-600">
                 Waybill{" "}
                 <a

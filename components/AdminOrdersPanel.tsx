@@ -189,18 +189,19 @@ export function AdminOrdersPanel() {
               <th className="px-4 py-3">Total</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">ShipGlobal</th>
+              <th className="px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-navy-600">
+                <td colSpan={8} className="px-4 py-8 text-center text-navy-600">
                   Loading orders…
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-navy-600">
+                <td colSpan={8} className="px-4 py-8 text-center text-navy-600">
                   No orders found.
                 </td>
               </tr>
@@ -246,13 +247,25 @@ export function AdminOrdersPanel() {
                         <span className="text-navy-400">—</span>
                       )}
                     </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void orderAction(o.id, { method: "DELETE" }, `Delete order ${o.id} permanently from the list? (A backup copy is kept.)`);
+                        }}
+                        className="rounded-full border border-red-300 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    </td>
                   </tr>
                 );
                 if (open !== o.id) return [row];
                 return [
                   row,
                   <tr key={`${o.id}-details`} className="border-b border-[#f0ece4] bg-[#FAF7F2]">
-                    <td colSpan={7} className="px-4 py-4">
+                    <td colSpan={8} className="px-4 py-4">
                       <div className="grid gap-4 text-sm md:grid-cols-3">
                         <div>
                           <p className="text-xs uppercase tracking-wide text-navy-600">Ship to</p>
