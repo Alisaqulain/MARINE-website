@@ -3,7 +3,8 @@ import { youtube } from "@/lib/social/config";
 
 /** YouTube Data API v3: upload, thumbnails, playlists, comments, stats. OAuth refresh token of the channel owner. */
 
-export const YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/yt-analytics.readonly"];
+// Initial stage (owner-approved): upload + read-only + analytics. No comment management (youtube.force-ssl) until replies are approved.
+export const YOUTUBE_SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/yt-analytics.readonly"];
 
 let cached: { token: string; until: number } | null = null;
 

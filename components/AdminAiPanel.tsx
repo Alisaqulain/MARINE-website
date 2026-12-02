@@ -264,7 +264,7 @@ export function AdminAiPanel() {
           <div className="rounded-xl bg-white p-4 text-sm shadow-sm">
             <p className="font-medium">Growth agent — draft content (owner review, never auto-published)</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <select className="input max-w-[12rem]" value={kind} onChange={(e) => setKind(e.target.value as (typeof CONTENT_KINDS)[number])}>
+              <select className="input w-28 shrink-0 text-xs sm:w-auto sm:max-w-[12rem] sm:text-sm" value={kind} onChange={(e) => setKind(e.target.value as (typeof CONTENT_KINDS)[number])}>
                 {CONTENT_KINDS.map((k) => (
                   <option key={k} value={k}>
                     {k.replace(/_/g, " ")}
@@ -272,7 +272,7 @@ export function AdminAiPanel() {
                 ))}
               </select>
               <input
-                className="input min-w-0 flex-1"
+                className="input min-w-0 flex-1 basis-[calc(100%-8rem)] sm:basis-auto"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder={kind === "product_seo" ? "Product slug, e.g. antique-brass-nautical-compass" : "Topic, category or competitor keyword"}

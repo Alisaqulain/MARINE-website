@@ -221,8 +221,18 @@ async function orderWeightKg(order: OrderRecord) {
 export async function shipGlobalRates(order: OrderRecord) {
   const destination = countryCode(order.country);
   if (!destination) throw new Error("The order has no valid destination country.");
-  const { res, data } = await apiPost(RATES_PATH, { package_weight: await orderWeightKg(order), country_iso_code_2: destination, postcode: order.postal }, 20_000);
-  if (!res.ok || data.success !== true) throw new Error(apiFailureMessage(res.status, data));
+  const weightKg = await orderWeightKg(order);
+  const { res, data } = await apiPost(RATES_PATH, { package_weight: weightKg, country_iso_code_2: destination, postcode: order.postal }, 20_000);
+  if (!res.ok || data.success !== true) {
+    const raw = String(data.error || data.msg || data.message || "");
+    // Show what was asked, so a wrong country / postcode / weight on the order is easy to spot.
+    if (/no service/i.test(raw)) {
+      throw new Error(
+        `ShipGlobal has no courier for this parcel: country ${destination}, postcode "${order.postal || "—"}", weight ${weightKg} kg. Check the order's country and postcode (South Africa uses 4 digits, e.g. 2196) and the product weight, then try again.`,
+      );
+    }
+    throw new Error(apiFailureMessage(res.status, data));
+  }
   const services = Array.isArray(data.services) ? (data.services as Record<string, unknown>[]) : [];
   return {
     weight: `${data.billed_weight ?? ""} ${data.billed_weight_unit ?? ""}`.trim(),
