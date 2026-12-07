@@ -31,7 +31,10 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
-    qualities: [75, 95],
+    qualities: [75, 80, 95],
+    // Smaller files for browsers that support them; optimized images are kept 30 days instead of 60 seconds.
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2_592_000,
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "images.pexels.com" },

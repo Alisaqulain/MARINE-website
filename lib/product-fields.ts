@@ -1,6 +1,6 @@
 import type { AdminProduct } from "@/lib/db/types";
 import { colorsFromImages, parseListingImages } from "@/lib/listing-images";
-import { parseVariation } from "@/lib/variations";
+import { parseVariations } from "@/lib/variations";
 
 function stringList(value: unknown): string[] | undefined {
   if (value == null) return undefined;
@@ -21,7 +21,7 @@ export function parseProductExtras(body: Record<string, unknown>): Pick<
   | "colors"
   | "materials"
   | "sizes"
-  | "variation"
+  | "variations"
   | "quantity"
   | "wholesaleQuantity"
   | "stock"
@@ -75,8 +75,8 @@ export function parseProductExtras(body: Record<string, unknown>): Pick<
     colors,
     materials: stringList(body.materials),
     sizes: stringList(body.sizes),
-    // null = the admin removed all options; undefined = field not sent.
-    variation: body.variation === undefined ? undefined : (parseVariation(body.variation) ?? null) as AdminProduct["variation"],
+    // undefined = field not sent (keep what is saved); [] = the admin removed all variations.
+    variations: body.variations === undefined ? undefined : parseVariations(body.variations),
     quantity: quantity != null && Number.isFinite(quantity) ? quantity : undefined,
     wholesaleQuantity:
       body.wholesaleQuantity != null && body.wholesaleQuantity !== "" && Number.isFinite(Number(body.wholesaleQuantity))

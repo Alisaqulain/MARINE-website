@@ -63,7 +63,7 @@ const en: Messages = {
   "home.wholesale.title1": "Built for Businesses.",
   "home.wholesale.title2": "Priced for Volume.",
   "home.wholesale.body":
-    "Partner with us for premium nautical & brass products. Competitive pricing, reliable supply and global logistics — from 50 pieces to container programmes.",
+    "Partner with us for premium nautical & brass products. Competitive pricing, reliable supply and global logistics — from 20 pieces to container programmes.",
   "home.wholesale.location": "From Roorkee, Uttarakhand, India",
   "home.wholesale.openAccount": "Open a trade account",
   "home.wholesale.createAccount": "Create Wholesale Account",

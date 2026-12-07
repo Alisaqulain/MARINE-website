@@ -33,7 +33,7 @@ import { AdminProductReviewsPanel } from "@/components/AdminProductReviewsPanel"
 import { AdminTestimonialForm } from "@/components/AdminTestimonialForm";
 import { AdminShipmentsPanel } from "@/components/AdminShipmentsPanel";
 import { AdminOrdersPanel } from "@/components/AdminOrdersPanel";
-import { AdminVariationsEditor, emptyVariation, variationDraftFrom } from "@/components/AdminVariationsEditor";
+import { AdminVariationsEditor, variationDraftsFrom, type VariationDraft } from "@/components/AdminVariationsEditor";
 import { AdminAiPanel } from "@/components/AdminAiPanel";
 import { AdminWhatsAppPanel } from "@/components/AdminWhatsAppPanel";
 import { AdminTeamPanel } from "@/components/AdminTeamPanel";
@@ -203,7 +203,7 @@ export function AdminDashboard() {
     colors: "",
     materials: "",
     sizes: "",
-    variation: emptyVariation(),
+    variations: [] as VariationDraft[],
     personalisationPrice: "",
   });
   const [productForm, setProductForm] = useState(emptyProductForm());
@@ -407,7 +407,7 @@ export function AdminDashboard() {
       colors: productForm.colors,
       materials: productForm.materials,
       sizes: productForm.sizes,
-      variation: productForm.variation,
+      variations: productForm.variations ?? [],
       personalisationPrice: productForm.personalisationPrice,
     };
   }
@@ -494,7 +494,7 @@ export function AdminDashboard() {
       colors: Array.isArray(p.colors) ? p.colors.join(", ") : "",
       materials: Array.isArray(p.materials) ? p.materials.join(", ") : "",
       sizes: Array.isArray(p.sizes) ? p.sizes.join(", ") : "",
-      variation: variationDraftFrom(p.variation),
+      variations: variationDraftsFrom(p),
       tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 13) : [],
       personalisationPrice:
         p.personalisationPrice != null && p.personalisationPrice !== ""
@@ -1146,7 +1146,11 @@ export function AdminDashboard() {
                     </span>
                   </label>
                 ))}
-                <AdminVariationsEditor value={productForm.variation} onChange={(variation) => setProductForm({ ...productForm, variation })} />
+                <AdminVariationsEditor
+                  value={productForm.variations}
+                  images={productForm.images.filter((i) => i.url).map((i) => ({ url: i.url, name: i.name }))}
+                  onChange={(variations) => setProductForm({ ...productForm, variations })}
+                />
                 <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-800">
                   <input
                     type="checkbox"

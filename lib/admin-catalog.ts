@@ -41,7 +41,8 @@ export type AdminProductRow = {
   colors?: string[];
   materials?: string[];
   sizes?: string[];
-  variation?: import("@/lib/variations").Variation;
+  variation?: import("@/lib/variations").Variation | null;
+  variations?: import("@/lib/variations").Variation[];
   images?: { url: string; name: string; color: string; text: string; textX?: number; textY?: number; adjust?: AdminProductRow["imageAdjust"] }[];
   personalisationPrice?: number | null;
   tags?: string[];

@@ -20,7 +20,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { findOption, optionFactor, scaled } from "@/lib/variations";
+import { encodeSelection, resolveSelection, selectionLabel, variantPrice, visibleOptions, type Selection } from "@/lib/variations";
+import { displayPriceFor } from "@/lib/region";
 import { useSession } from "next-auth/react";
 import { canAccessWholesale, isRetailCustomer } from "@/lib/wholesale-access";
 import { useWholesaleGate } from "@/components/WholesaleGateProvider";
@@ -74,7 +75,7 @@ export default function ProductPage() {
   const b2b = wantsWholesale && wholesaleOk;
   const { promptSwitchToWholesale } = useWholesaleGate();
   const { add, buyNow } = useCart();
-  const { priceFor } = useRegion();
+  const { priceFor, region } = useRegion();
 
   useEffect(() => {
     if (!wantsWholesale || wholesaleOk || status === "loading" || !slug) return;
@@ -94,7 +95,7 @@ export default function ProductPage() {
   const [color, setColor] = useState("");
   const [material, setMaterial] = useState("");
   const [size, setSize] = useState("");
-  const [variant, setVariant] = useState("");
+  const [picked, setPicked] = useState<Selection>({});
   const [needVariant, setNeedVariant] = useState(false);
   const [personalisation, setPersonalisation] = useState<"" | "yes" | "no">("");
   const [personalisationMessage, setPersonalisationMessage] = useState("");
@@ -187,9 +188,15 @@ export default function ProductPage() {
     product.personalisationPrice != null && Number.isFinite(product.personalisationPrice)
       ? product.personalisationPrice
       : null;
-  const option = findOption(product.variation, variant);
-  const factor = optionFactor(product.variationBase, option, b2b);
-  const basePrice = scaled(priceFor(product, b2b), factor);
+  const variations = product.variations ?? [];
+  const picks = resolveSelection(variations, encodeSelection(picked));
+  // Until every variation is chosen, the price of the options picked so far (or the listing price) is shown.
+  const partial = variations.flatMap((v) => {
+    const o = visibleOptions(v).find((x) => x.value === picked[v.name]);
+    return o ? [{ variation: v, option: o }] : [];
+  });
+  const priceIn = (r: "india" | "us" | "other") => variantPrice(product.variationBase, partial, r, b2b, displayPriceFor(product, r, b2b));
+  const basePrice = variantPrice(product.variationBase, partial, region, b2b, priceFor(product, b2b));
   const sale = saleInfo(product, b2b);
   // Only real customer reviews are shown; the old static catalogue ratings are ignored.
   const shownRating = productReviews.count ? productReviews.average : 0;
@@ -197,8 +204,8 @@ export default function ProductPage() {
   const displayPrice = basePrice + (personalisation === "yes" && personalisationCharge != null ? personalisationCharge : 0);
   const minQty = b2b ? B2B_MIN_ORDER_QTY : 1;
   const maxQty = stock != null && stock > 0 ? stock : 99;
-  const outOfStock = manuallyUnavailable || (stock != null && stock <= 0) || option?.quantity === 0;
-  const hasVariation = Boolean(product.variation?.options.length);
+  const outOfStock = manuallyUnavailable || (stock != null && stock <= 0) || partial.some((p) => p.option.quantity === 0);
+  const hasVariation = variations.length > 0;
   const orderQty = Math.min(maxQty, Math.max(minQty, qty));
 
   const lineOptions = {
@@ -206,18 +213,18 @@ export default function ProductPage() {
     personalisation: personalisation === "yes" || personalisation === "no" ? personalisation : undefined,
     message: personalisationMessage,
     personalisationPrice: personalisationCharge ?? undefined,
-    name: option && product.variation ? `${product.name} (${product.variation.name}: ${option.value})` : product.name,
-    variant: option?.value,
-    // The live listing's prices for this side (wholesale lines carry wholesale prices), scaled for the chosen option.
-    price: scaled(b2b ? (product.wholesaleFrom ?? product.price) : product.price, factor),
-    priceIndia: (b2b ? product.wholesalePriceIndia : product.priceIndia) != null ? scaled((b2b ? product.wholesalePriceIndia : product.priceIndia)!, factor) : undefined,
-    priceUs: (b2b ? product.wholesalePriceUs : product.priceUs) != null ? scaled((b2b ? product.wholesalePriceUs : product.priceUs)!, factor) : undefined,
+    name: picks?.length ? `${product.name} (${selectionLabel(picks)})` : product.name,
+    variant: picks?.length ? encodeSelection(picked) : undefined,
+    // The live listing's prices for this side and the chosen options (the server quote re-checks them).
+    price: priceIn("other"),
+    priceIndia: priceIn("india"),
+    priceUs: priceIn("us"),
     image: product.image,
   } as const;
 
   const handleAdd = () => {
     if (outOfStock) return;
-    if (hasVariation && !option) return setNeedVariant(true);
+    if (hasVariation && !picks) return setNeedVariant(true);
     add(product.slug, orderQty, lineOptions);
     setAdded(true);
     setTimeout(() => setAdded(false), 1800);
@@ -226,7 +233,7 @@ export default function ProductPage() {
   // Buy now checks out only this product; the bag is left as it is.
   const handleBuyNow = () => {
     if (outOfStock) return;
-    if (hasVariation && !option) return setNeedVariant(true);
+    if (hasVariation && !picks) return setNeedVariant(true);
     buyNow(product.slug, orderQty, lineOptions);
     router.push("/checkout?buy=now");
   };
@@ -407,30 +414,40 @@ export default function ProductPage() {
                 if (index >= 0) setActive(index);
               }}
             />
-            {product.variation?.options.length ? (
-              <div className="mt-4">
-                <label className="block text-[13px] font-medium text-navy-800">
-                  {product.variation.name} <span className="text-red-700">*</span>
-                  <select
-                    className={`input mt-2 font-normal ${needVariant && !option ? "border-red-500" : ""}`}
-                    value={variant}
-                    onChange={(e) => {
-                      setVariant(e.target.value);
-                      setNeedVariant(false);
-                    }}
-                  >
-                    <option value="">Select an option</option>
-                    {product.variation.options.map((o) => (
-                      <option key={o.value} value={o.value} disabled={o.quantity === 0}>
-                        {o.value} ({formatPrice(scaled(priceFor(product, b2b), optionFactor(product.variationBase, o, b2b)))})
-                        {o.quantity === 0 ? " — Sold out" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {needVariant && !option ? <p className="mt-1 text-xs text-red-700">Please select a {product.variation.name.toLowerCase()}.</p> : null}
-              </div>
-            ) : null}
+            {variations.map((v) => {
+              const chosen = picked[v.name] ?? "";
+              return (
+                <div key={v.name} className="mt-4">
+                  <label className="block text-[13px] font-medium text-navy-800">
+                    {v.name} <span className="text-red-700">*</span>
+                    <select
+                      className={`input mt-2 font-normal ${needVariant && !chosen ? "border-red-500" : ""}`}
+                      value={chosen}
+                      onChange={(e) => {
+                        const next = { ...picked, [v.name]: e.target.value };
+                        if (!e.target.value) delete next[v.name];
+                        setPicked(next);
+                        setNeedVariant(false);
+                        // Option linked to a photo: show that photo.
+                        const photo = visibleOptions(v).find((o) => o.value === e.target.value)?.image;
+                        const index = photo ? product.gallery.indexOf(photo) : -1;
+                        if (index >= 0) setActive(index);
+                      }}
+                    >
+                      <option value="">Select an option</option>
+                      {visibleOptions(v).map((o) => (
+                        <option key={o.value} value={o.value} disabled={o.quantity === 0}>
+                          {o.value}
+                          {v.pricesVary ? ` (${formatPrice(variantPrice(product.variationBase, [{ variation: v, option: o }], region, b2b, priceFor(product, b2b)))})` : ""}
+                          {o.quantity === 0 ? " — Sold out" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {needVariant && !chosen ? <p className="mt-1 text-xs text-red-700">Please select a {v.name.toLowerCase()}.</p> : null}
+                </div>
+              );
+            })}
             <OptionRow label="Material" options={product.materials} value={material} onChange={setMaterial} />
             <OptionRow label="Size" options={product.sizes} value={size} onChange={setSize} />
             {personalisationCharge != null ? (

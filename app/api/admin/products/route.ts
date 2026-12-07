@@ -1,4 +1,5 @@
 import { invalidatesCatalog } from "@/lib/storefront-catalog";
+import { productVariations } from "@/lib/variations";
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { requireAdminSession } from "@/lib/admin-auth";
@@ -89,7 +90,7 @@ export async function GET(req: Request) {
     colors: p.colors,
     materials: p.materials,
     sizes: p.sizes,
-    variation: p.variation,
+    variations: productVariations(p),
     images: p.images,
     personalisationPrice: p.personalisationPrice,
     tags: p.tags,
@@ -178,7 +179,8 @@ async function handlePOST(req: Request) {
     colors: extras.colors ?? existing?.colors,
     materials: extras.materials ?? existing?.materials,
     sizes: extras.sizes ?? existing?.sizes,
-    variation: extras.variation === undefined ? existing?.variation : extras.variation ?? undefined,
+    variations: extras.variations ?? (existing ? productVariations(existing) : undefined),
+    variation: null,
     tags: extras.tags ?? existing?.tags,
     b2cOutOfStock: extras.b2cOutOfStock,
     b2bOutOfScope: extras.b2bOutOfScope,

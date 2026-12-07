@@ -4,6 +4,22 @@ import type { CSSProperties } from "react";
 import Image from "next/image";
 import { resolveMediaUrl, isUploadedMedia } from "@/lib/media-url";
 
+const OWN_MEDIA = /^\/(api\/media|uploads)\//;
+
+/** "/api/media/x.jpg" for our own uploads (also when given as a full URL on this site); "" for other sites. */
+function ownMediaPath(url: string): string {
+  try {
+    const u = new URL(url, "https://marinamuseinternational.com");
+    const ours =
+      u.hostname.endsWith("marinamuseinternational.com") ||
+      u.hostname === "localhost" ||
+      (typeof window !== "undefined" && u.origin === window.location.origin);
+    return ours && OWN_MEDIA.test(u.pathname) ? u.pathname : "";
+  } catch {
+    return "";
+  }
+}
+
 /** Product / admin thumbnail — handles /api/media, /uploads, and absolute URLs. */
 export function ProductImage({
   src,
@@ -35,9 +51,12 @@ export function ProductImage({
       </div>
     );
   }
-  const unoptimized = isUploadedMedia(src) || isUploadedMedia(resolved);
+  // Our own uploads (/uploads, /api/media) go through the Next.js image optimizer (resized + WebP/AVIF) via a
+  // same-site path; only images on other sites are shown as they are.
+  const local = ownMediaPath(resolved);
+  const unoptimized = !local && (isUploadedMedia(src) || isUploadedMedia(resolved));
   const props = {
-    src: resolved,
+    src: local || resolved,
     alt,
     className,
     unoptimized,

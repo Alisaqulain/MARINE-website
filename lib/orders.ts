@@ -3,7 +3,7 @@ import { getProduct, stockFor } from "@/lib/products";
 import { getStorefrontProduct } from "@/lib/storefront-catalog";
 import { company, companyWhatsApp } from "@/lib/company";
 import { countryName } from "@/lib/countries";
-import { findOption, optionFactor, scaled } from "@/lib/variations";
+import { pickSoldOut, resolveSelection, selectionLabel, variantPrice } from "@/lib/variations";
 
 export type OrderItem = {
   slug: string;
@@ -13,7 +13,7 @@ export type OrderItem = {
   b2b?: boolean;
   personalisation?: "yes" | "no";
   message?: string;
-  /** Chosen variation option, e.g. "Size: 18 inch". */
+  /** Chosen variation options, e.g. "Width: 10, Primary color: Red". */
   variant?: string;
 };
 
@@ -269,9 +269,8 @@ export async function pricedItemsAsync(
     const stock = stockFor(product, Boolean(line.b2b));
     if (stock != null && stock <= 0) continue;
     // Listings with variations need a valid option; its own price and quantity apply.
-    const option = findOption(product.variation, typeof line.variant === "string" ? line.variant : undefined);
-    if (product.variation?.options.length && !option) continue;
-    if (option?.quantity === 0) continue;
+    const picks = resolveSelection(product.variations, typeof line.variant === "string" ? line.variant : undefined);
+    if (!picks || pickSoldOut(picks)) continue;
     const qty = Math.max(1, Math.floor(Number(line.qty) || 1));
     const personalisation = line.personalisation === "yes" || line.personalisation === "no" ? line.personalisation : undefined;
     const charge =
@@ -281,11 +280,11 @@ export async function pricedItemsAsync(
     const message = personalisation === "yes" ? String(line.message ?? "").trim().slice(0, 300) : undefined;
     // Same price the shop shows: wholesale lines use the wholesale price, sales already applied.
     const shelf = line.b2b ? regionalWholesalePrice(product, region) : regionalPrice(product, region);
-    const unitPrice = scaled(shelf, optionFactor(product.variationBase, option, Boolean(line.b2b))) + charge;
+    const unitPrice = variantPrice(product.variationBase, picks, region, Boolean(line.b2b), shelf) + charge;
     items.push({
       slug: product.slug,
-      name: option && product.variation ? `${product.name} (${product.variation.name}: ${option.value})` : product.name,
-      variant: option?.value,
+      name: picks.length ? `${product.name} (${selectionLabel(picks)})` : product.name,
+      variant: picks.length ? selectionLabel(picks) : undefined,
       qty,
       unitPrice,
       b2b: Boolean(line.b2b),

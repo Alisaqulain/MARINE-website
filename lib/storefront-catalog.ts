@@ -3,6 +3,7 @@ import { colorsFromImages } from "@/lib/listing-images";
 import { getDb } from "@/lib/mongodb";
 import { products, type Product } from "@/lib/products";
 import { applySales, loadActiveSales } from "@/lib/sales";
+import { productVariations } from "@/lib/variations";
 
 function adminToProduct(doc: AdminProduct): Product & { _createdAt?: number } {
   const listingImages = (doc.images ?? []).filter((image) => image.url);
@@ -27,8 +28,8 @@ function adminToProduct(doc: AdminProduct): Product & { _createdAt?: number } {
     materials: doc.materials,
     colors: colorsFromImages(listingImages, doc.colors),
     sizes: doc.sizes,
-    variation: doc.variation ?? undefined,
-    variationBase: doc.variation ? { price: doc.price, wholesale: doc.wholesaleFrom } : undefined,
+    variations: productVariations(doc),
+    variationBase: { price: doc.price, priceIndia: doc.priceIndia, priceUs: doc.priceUs, wholesale: doc.wholesaleFrom, wholesaleIndia: doc.wholesalePriceIndia, wholesaleUs: doc.wholesalePriceUs },
     quantity: doc.quantity,
     wholesaleQuantity: doc.wholesaleQuantity,
     b2cOutOfStock: doc.b2cOutOfStock,

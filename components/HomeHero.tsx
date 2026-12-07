@@ -117,7 +117,7 @@ export function HomeHero() {
           width={1374}
           height={1145}
           aria-hidden
-          quality={95}
+          quality={80}
           sizes="100vw"
           className="pointer-events-none block h-auto w-full max-w-full object-contain sm:hidden"
         />
@@ -128,7 +128,7 @@ export function HomeHero() {
             alt={s.alt}
             fill
             priority={idx === 0}
-            quality={95}
+            quality={80}
             sizes="100vw"
             className={`object-contain object-center transition-opacity duration-700 sm:hidden ${
               idx === i ? "opacity-100" : "pointer-events-none opacity-0"
@@ -142,7 +142,7 @@ export function HomeHero() {
             alt=""
             fill
             aria-hidden
-            quality={95}
+            quality={80}
             sizes="100vw"
             className={`hidden object-cover transition-opacity duration-700 sm:block ${
               s.pos ?? "sm:object-center"

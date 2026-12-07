@@ -132,7 +132,10 @@ export type AdminProduct = {
   materials?: string[];
   sizes?: string[];
   /** Etsy-style priced options (e.g. Size: 12 inch / 18 inch with their own Customer + Wholesale price). */
-  variation?: import("@/lib/variations").Variation;
+  /** First version (single variation). Read for old listings; new saves use `variations`. */
+  variation?: import("@/lib/variations").Variation | null;
+  /** Etsy-style variations (max 2), see lib/variations.ts. */
+  variations?: import("@/lib/variations").Variation[];
   images?: { url: string; name: string; color: string; text: string; textX?: number; textY?: number; adjust?: AdminProduct["imageAdjust"] }[];
   tags?: string[];
   /** Regional shelf prices in USD. `price` is Everywhere else. */
