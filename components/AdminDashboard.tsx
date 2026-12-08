@@ -33,6 +33,7 @@ import { AdminProductReviewsPanel } from "@/components/AdminProductReviewsPanel"
 import { AdminTestimonialForm } from "@/components/AdminTestimonialForm";
 import { AdminShipmentsPanel } from "@/components/AdminShipmentsPanel";
 import { AdminOrdersPanel } from "@/components/AdminOrdersPanel";
+import { AdminContactsPanel } from "@/components/AdminContactsPanel";
 import { AdminVariationsEditor, variationDraftsFrom, type VariationDraft } from "@/components/AdminVariationsEditor";
 import { AdminAiPanel } from "@/components/AdminAiPanel";
 import { AdminWhatsAppPanel } from "@/components/AdminWhatsAppPanel";
@@ -207,6 +208,7 @@ export function AdminDashboard() {
     personalisationPrice: "",
   });
   const [productForm, setProductForm] = useState(emptyProductForm());
+  const [refreshKey, setRefreshKey] = useState(0);
   const [tagDraft, setTagDraft] = useState("");
   const [categoryQuery, setCategoryQuery] = useState("");
   const [categoryTree, setCategoryTree] = useState<CategoryTreeNode[] | null>(null);
@@ -668,7 +670,15 @@ export function AdminDashboard() {
             </h1>
           </div>
           <div className="flex items-center gap-3">
-            <button type="button" className="text-sm text-[#8C6E28] underline" onClick={() => void load()}>
+            <button
+              type="button"
+              className="text-sm text-[#8C6E28] underline"
+              onClick={() => {
+                // Panels with their own data (Orders, Shipping, Marina AI, Contact …) reload when remounted.
+                setRefreshKey((k) => k + 1);
+                void load();
+              }}
+            >
               Refresh
             </button>
             <button
@@ -682,7 +692,7 @@ export function AdminDashboard() {
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8">
+        <main key={refreshKey} className="flex-1 p-4 lg:p-8">
           {tab === "overview" ? (
           <div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -1150,6 +1160,9 @@ export function AdminDashboard() {
                   value={productForm.variations}
                   images={productForm.images.filter((i) => i.url).map((i) => ({ url: i.url, name: i.name }))}
                   onChange={(variations) => setProductForm({ ...productForm, variations })}
+                  onUploadImage={(url) =>
+                    setProductForm((form) => (form.images.some((img) => img.url === url) ? form : { ...form, images: [...form.images, { url, name: "", color: "", text: "" }] }))
+                  }
                 />
                 <label className="flex cursor-pointer items-center gap-2 text-sm text-navy-800">
                   <input
@@ -1247,13 +1260,7 @@ export function AdminDashboard() {
             <TradeAccountsPanel rows={applications} onReload={load} canDelete={canDelete} />
           ) : null}
           {tab === "contacts" ? (
-            <AdminDataTable
-              rows={contacts}
-              columns={["kind", "name", "email", "subject", "createdAt"]}
-              deletePath={(id) => `/api/contact/${id}`}
-              onReload={load}
-              canDelete={canDelete}
-            />
+            <AdminContactsPanel canDelete={canDelete} />
           ) : null}
           {tab === "returns" ? (
             <AdminDataTable
@@ -1305,7 +1312,7 @@ export function AdminDashboard() {
               />
               <AdminDataTable
                 rows={pagedCustomers}
-                columns={["name", "phone", "email", "accountType", "address", "memberSince", "verified", "restricted"]}
+                columns={["name", "phone", "email", "accountType", "paid orders", "spent", "address", "memberSince", "verified", "restricted"]}
                 deletePath={(id) => `/api/admin/customers/${id}`}
                 onReload={load}
                 canDelete={canDelete}

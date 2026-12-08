@@ -1,6 +1,6 @@
 /**
  * Etsy-style variations (Admin → Add product → Manage variations).
- * Up to 2 variations per product (e.g. Width + Primary color). One of them may have "prices vary": each of
+ * Up to 4 variations per product (e.g. Width + Primary color). One of them may have "prices vary": each of
  * its options then has its own Customer and Wholesale price for India, United States and Everywhere else.
  * Options can be linked to a product photo and hidden from buyers. Shared by the admin form, product page,
  * cart and server pricing, so every place computes the same price.
@@ -33,7 +33,7 @@ export type VariationBase = {
   wholesaleUs?: number;
 };
 
-export const MAX_VARIATIONS = 2;
+export const MAX_VARIATIONS = 4;
 export const VARIATION_PRESETS = ["Width", "Height", "Depth", "Primary color", "Secondary color"];
 
 const money = (v: unknown) => {

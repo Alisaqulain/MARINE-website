@@ -72,6 +72,13 @@ export type ContactMessage = {
   subject: string;
   message: string;
   createdAt: Date;
+  /** Admin inbox (Contact tab). Missing = "new". */
+  status?: "new" | "open" | "replied" | "closed";
+  /** Email replies sent to the customer from the admin. */
+  replies?: { at: Date; by: string; text: string }[];
+  /** Internal notes, only visible to the team. */
+  notes?: { at: Date; by: string; text: string }[];
+  updatedAt?: Date;
 };
 
 export type ReturnRequest = {

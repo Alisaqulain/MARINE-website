@@ -23,8 +23,12 @@ export async function POST(req: Request) {
       createdAt: new Date(),
     };
 
-    if (!doc.name || !doc.email || !doc.message) {
+    doc.status = "new";
+    if (!doc.name.trim() || !doc.email.trim() || !doc.message.trim()) {
       return NextResponse.json({ error: "Name, email and message are required." }, { status: 400 });
+    }
+    if ((doc.phone ?? "").replace(/\D/g, "").length < 6) {
+      return NextResponse.json({ error: "Please enter your contact number." }, { status: 400 });
     }
 
     await db.collection<ContactMessage>("contact_messages").insertOne(doc);
@@ -53,9 +57,14 @@ export async function GET() {
       kind: m.kind,
       name: m.name,
       email: m.email,
+      phone: m.phone ?? "",
+      company: m.company ?? "",
       subject: m.subject,
       message: m.message,
       createdAt: m.createdAt.toISOString(),
+      status: m.status ?? "new",
+      replies: (m.replies ?? []).map((r) => ({ at: new Date(r.at).toISOString(), by: r.by, text: r.text })),
+      notes: (m.notes ?? []).map((r) => ({ at: new Date(r.at).toISOString(), by: r.by, text: r.text })),
     })),
   });
 }

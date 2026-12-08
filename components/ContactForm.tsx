@@ -69,7 +69,7 @@ export function ContactForm() {
       <div className="mt-6 space-y-4">
         <input className="input" name="name" required placeholder="Full name" />
         <input className="input" name="email" type="email" required placeholder="Email" />
-        <input className="input" name="phone" type="tel" placeholder="Phone / WhatsApp" />
+        <input className="input" name="phone" type="tel" required minLength={6} placeholder="Phone / WhatsApp *" />
         {kind === "wholesale" ? <input className="input" name="company" placeholder="Company" /> : null}
         <select className="input" name="subject" defaultValue="Product enquiry">
           <option>Product enquiry</option>
@@ -77,7 +77,7 @@ export function ContactForm() {
           <option>Custom manufacturing</option>
           <option>Order / shipping</option>
         </select>
-        <textarea className="input min-h-36" name="message" required placeholder="How can we help?" />
+        <textarea className="input min-h-36" name="message" required placeholder="How can we help? *" />
         {error ? <p className="text-sm text-red-700">{error}</p> : null}
         <button type="submit" className="btn-gold w-full" disabled={loading}>
           {loading ? "Sending…" : "Send message"}

@@ -587,6 +587,19 @@ const CROP_FRAMES: { label: string; ratio: number | null }[] = [
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+type Handle = "nw" | "ne" | "sw" | "se" | "n" | "s" | "e" | "w";
+/** Corner handles always; edge handles only in Free mode (a fixed frame keeps its shape). */
+const HANDLES: { id: Handle; className: string }[] = [
+  { id: "nw", className: "-left-2 -top-2 h-5 w-5 cursor-nwse-resize" },
+  { id: "ne", className: "-right-2 -top-2 h-5 w-5 cursor-nesw-resize" },
+  { id: "sw", className: "-bottom-2 -left-2 h-5 w-5 cursor-nesw-resize" },
+  { id: "se", className: "-bottom-2 -right-2 h-5 w-5 cursor-nwse-resize" },
+  { id: "n", className: "-top-1.5 left-1/2 h-3 w-8 -translate-x-1/2 cursor-ns-resize" },
+  { id: "s", className: "-bottom-1.5 left-1/2 h-3 w-8 -translate-x-1/2 cursor-ns-resize" },
+  { id: "w", className: "-left-1.5 top-1/2 h-8 w-3 -translate-y-1/2 cursor-ew-resize" },
+  { id: "e", className: "-right-1.5 top-1/2 h-8 w-3 -translate-y-1/2 cursor-ew-resize" },
+];
+
 /** Largest centred crop (in % of the image) with the given pixel aspect ratio. */
 function fitCrop(ratio: number | null, natW: number, natH: number): CropRect {
   if (!ratio) return { x: 5, y: 5, w: 90, h: 90 };
@@ -615,14 +628,14 @@ function CropTool({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ kind: "move" | "resize"; x: number; y: number; rect: CropRect } | null>(null);
+  const drag = useRef<{ kind: "move" | Handle; x: number; y: number; rect: CropRect } | null>(null);
 
   function chooseFrame(next: number | null) {
     setRatio(next);
     if (nat) setRect(fitCrop(next, nat.w, nat.h));
   }
 
-  function startDrag(kind: "move" | "resize", e: React.PointerEvent<HTMLElement>) {
+  function startDrag(kind: "move" | Handle, e: React.PointerEvent<HTMLElement>) {
     e.preventDefault();
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -640,13 +653,32 @@ function CropTool({
       setRect({ ...r, x: clamp(r.x + dx, 0, 100 - r.w), y: clamp(r.y + dy, 0, 100 - r.h) });
       return;
     }
-    let w = clamp(r.w + dx, 5, 100 - r.x);
-    let h = ratio ? (w * nat.w) / (nat.h * ratio) : clamp(r.h + dy, 5, 100 - r.y);
-    if (ratio && r.y + h > 100) {
-      h = 100 - r.y;
-      w = (h * nat.h * ratio) / nat.w;
+    // Resize from any corner (or edge in Free mode); the opposite corner / edge stays put.
+    const handle = start.kind;
+    let left = r.x;
+    let top = r.y;
+    let right = r.x + r.w;
+    let bottom = r.y + r.h;
+    if (handle.includes("w")) left = clamp(left + dx, 0, right - 5);
+    if (handle.includes("e")) right = clamp(right + dx, left + 5, 100);
+    if (handle.includes("n")) top = clamp(top + dy, 0, bottom - 5);
+    if (handle.includes("s")) bottom = clamp(bottom + dy, top + 5, 100);
+    if (ratio && handle.length === 2) {
+      // Fixed frame: width follows the drag, height follows the frame shape, both stay inside the photo.
+      const k = nat.w / (nat.h * ratio);
+      let w = right - left;
+      let h = w * k;
+      const maxH = handle.includes("n") ? bottom : 100 - top;
+      if (h > maxH) {
+        h = maxH;
+        w = h / k;
+      }
+      if (handle.includes("w")) left = right - w;
+      else right = left + w;
+      if (handle.includes("n")) top = bottom - h;
+      else bottom = top + h;
     }
-    setRect({ ...r, w, h });
+    setRect({ x: left, y: top, w: right - left, h: bottom - top });
   }
 
   function endDrag() {
@@ -708,7 +740,7 @@ function CropTool({
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
         <div
           ref={boxRef}
-          className="relative inline-block touch-none select-none overflow-hidden"
+          className="relative inline-block touch-none select-none"
           onPointerMove={onMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
@@ -734,11 +766,14 @@ function CropTool({
               <span className="pointer-events-none absolute inset-y-0 left-2/3 w-px bg-white/40" />
               <span className="pointer-events-none absolute inset-x-0 top-1/3 h-px bg-white/40" />
               <span className="pointer-events-none absolute inset-x-0 top-2/3 h-px bg-white/40" />
-              <span
-                aria-label="Resize crop"
-                onPointerDown={(e) => startDrag("resize", e)}
-                className="absolute bottom-0 right-0 h-6 w-6 cursor-nwse-resize rounded-tl-md border-l-2 border-t-2 border-white bg-[#C9A84C]"
-              />
+              {HANDLES.filter((h) => h.id.length === 2 || !ratio).map((h) => (
+                <span
+                  key={h.id}
+                  aria-label={`Resize crop (${h.id})`}
+                  onPointerDown={(e) => startDrag(h.id, e)}
+                  className={`absolute ${h.className} rounded-sm border-2 border-white bg-[#C9A84C]`}
+                />
+              ))}
             </div>
           ) : null}
         </div>
@@ -758,7 +793,7 @@ function CropTool({
           </button>
         ))}
       </div>
-      <p className="pb-4 text-center text-[11px] text-white/60">Drag the frame to move it · drag the gold corner to resize</p>
+      <p className="pb-4 text-center text-[11px] text-white/60">Drag inside the frame to move it in any direction · drag any gold corner (or edge in Free) to resize</p>
     </div>
   );
 }

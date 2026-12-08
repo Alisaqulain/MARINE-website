@@ -37,8 +37,25 @@ export async function GET(req: Request) {
     if (!applicationByUser.has(key)) applicationByUser.set(key, application);
   }
 
+  // Paid orders and amount spent per customer (by email; cancelled / refunded orders are not counted).
+  const emails = [...new Set(users.map((u) => String(u.email || "").toLowerCase()).filter(Boolean))];
+  const totals = new Map<string, { orders: number; spent: number }>();
+  if (emails.length) {
+    const rows = await db
+      .collection("orders")
+      .aggregate<{ _id: string; orders: number; spent: number }>([
+        { $match: { status: "paid", closed: { $exists: false } } },
+        { $project: { email: { $toLower: "$email" }, amount: 1 } },
+        { $match: { email: { $in: emails } } },
+        { $group: { _id: "$email", orders: { $sum: 1 }, spent: { $sum: "$amount" } } },
+      ])
+      .toArray();
+    for (const r of rows) totals.set(r._id, { orders: r.orders, spent: r.spent });
+  }
+
   return NextResponse.json({
     items: users.map((u) => {
+      const bought = totals.get(String(u.email || "").toLowerCase());
       const application = u._id ? applicationByUser.get(String(u._id)) : undefined;
       const created = u.createdAt instanceof Date ? u.createdAt : new Date(u.createdAt);
       return {
@@ -49,6 +66,8 @@ export async function GET(req: Request) {
         accountType: u.role === "wholesale" ? "Wholesale" : u.role === "customer" ? "Customer" : u.role,
         address: u.address || application?.address || "—",
         memberSince: Number.isNaN(created.getTime()) ? "—" : created.toLocaleDateString(),
+        "paid orders": bought?.orders ?? 0,
+        spent: `${(bought?.spent ?? 0).toFixed(2)}`,
         role: u.role,
         restricted: Boolean(u.restricted),
         verified: u.emailVerified === false ? "Not verified" : "Verified",

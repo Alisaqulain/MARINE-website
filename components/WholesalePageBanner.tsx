@@ -6,8 +6,9 @@ import { BannerHero } from "@/components/BannerHero";
 import { canAccessWholesale } from "@/lib/wholesale-access";
 
 export function WholesalePageBanner() {
-  const { data: session } = useSession();
-  const wholesaleOk = canAccessWholesale(session?.user);
+  const { data: session, status } = useSession();
+  // Wait for the session: otherwise the buttons flash for a second and then vanish for signed-in buyers.
+  const showJoin = status === "unauthenticated" || (status === "authenticated" && !canAccessWholesale(session?.user));
 
   return (
     <div className="relative">
@@ -17,7 +18,7 @@ export function WholesalePageBanner() {
         alt="B2B / Wholesale — Built for Businesses. Priced for Volume."
         title="B2B Wholesale — Built for Businesses. Priced for Volume."
       />
-      {!wholesaleOk ? (
+      {showJoin ? (
         <div className="pointer-events-none absolute inset-0 mx-auto w-full max-w-[1920px]">
           <div className="pointer-events-auto absolute left-[8%] top-[46%] flex flex-col items-start gap-2 sm:left-[7%] sm:top-[62%] sm:gap-3">
             <Link

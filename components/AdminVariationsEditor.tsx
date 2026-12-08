@@ -3,6 +3,41 @@
 import { Eye, EyeOff, ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { MAX_VARIATIONS, VARIATION_PRESETS } from "@/lib/variations";
+import { uploadImageFile } from "@/components/AdminProductImageField";
+
+/** Linked photo: tap to choose / change, ✕ to remove. */
+function PhotoThumb({ image, onPick, onRemove, large }: { image: string; onPick: () => void; onRemove: () => void; large?: boolean }) {
+  const size = large ? "h-11 w-11" : "h-9 w-9";
+  return (
+    <div className={`relative shrink-0 ${size}`}>
+      <button
+        type="button"
+        onClick={onPick}
+        title={image ? "Change photo" : "Link a photo"}
+        aria-label={image ? "Change photo" : "Link a photo"}
+        className={`flex ${size} items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#C9A84C] bg-[#FAF7F2]`}
+      >
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <ImagePlus className="h-4 w-4 text-[#8C6E28]" />
+        )}
+      </button>
+      {image ? (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Remove photo"
+          title="Remove photo"
+          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 export type VariationDraftOption = {
   value: string;
@@ -76,10 +111,13 @@ export function AdminVariationsEditor({
   value: given,
   onChange,
   images,
+  onUploadImage,
 }: {
   value: VariationDraft[] | undefined;
   onChange: (next: VariationDraft[]) => void;
   images: Photo[];
+  /** A photo uploaded here is also added to the product's photos (so the product page can show it). */
+  onUploadImage?: (url: string) => void;
 }) {
   const value = Array.isArray(given) ? given : [];
   const [open, setOpen] = useState(false);
@@ -105,19 +143,21 @@ export function AdminVariationsEditor({
           ))}
         </ul>
       ) : null}
-      {open ? <VariationsDialog initial={value} images={images} onClose={() => setOpen(false)} onSave={(next) => (onChange(next), setOpen(false))} /> : null}
+      {open ? <VariationsDialog initial={value} images={images} onUploadImage={onUploadImage} onClose={() => setOpen(false)} onSave={(next) => (onChange(next), setOpen(false))} /> : null}
     </div>
   );
 }
 
 function VariationsDialog({
   initial,
-  images,
+  images: givenImages,
+  onUploadImage,
   onClose,
   onSave,
 }: {
   initial: VariationDraft[];
   images: Photo[];
+  onUploadImage?: (url: string) => void;
   onClose: () => void;
   onSave: (next: VariationDraft[]) => void;
 }) {
@@ -134,6 +174,26 @@ function VariationsDialog({
   const setPhoto = (v: number, o: number, image: string) =>
     o < 0 ? setNewPrices((p) => ({ ...p, [v]: { ...p[v], image } })) : updateOption(v, o, { image });
   const [error, setError] = useState("");
+  // Photos uploaded in this popup show in the picker straight away.
+  const [uploaded, setUploaded] = useState<Photo[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const images = [...givenImages, ...uploaded.filter((u) => !givenImages.some((g) => g.url === u.url))];
+
+  async function uploadFor(target: { v: number; o: number }, file: File) {
+    setUploading(true);
+    setError("");
+    try {
+      const { url } = await uploadImageFile(file);
+      setUploaded((u) => [...u, { url, name: file.name }]);
+      onUploadImage?.(url);
+      setPhoto(target.v, target.o, url);
+      setImageFor(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload failed");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   const update = (i: number, next: Partial<VariationDraft>) => setList((l) => l.map((v, k) => (k === i ? { ...v, ...next } : v)));
   const updateOption = (i: number, o: number, next: Partial<VariationDraftOption>) =>
@@ -224,20 +284,7 @@ function VariationsDialog({
                     }
                   }}
                 />
-                <button
-                  type="button"
-                  onClick={() => setImageFor({ v: i, o: -1 })}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-[#C9A84C] bg-[#FAF7F2]"
-                  title="Link a photo to this option"
-                  aria-label="Link a photo to this option"
-                >
-                  {newPrices[i]?.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={newPrices[i]?.image} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <ImagePlus className="h-5 w-5 text-[#8C6E28]" />
-                  )}
-                </button>
+                <PhotoThumb large image={newPrices[i]?.image ?? ""} onPick={() => setImageFor({ v: i, o: -1 })} onRemove={() => setPhoto(i, -1, "")} />
                 <button type="button" onClick={() => addOptions(i)} className="rounded-full bg-[#031D38] px-4 text-xs font-semibold text-white">
                   Add
                 </button>
@@ -283,104 +330,82 @@ function VariationsDialog({
               ) : null}
 
               {v.options.length ? (
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="text-[10px] uppercase tracking-wide text-navy-600">
-                      <tr>
-                        <th className="py-1 pr-2">Option</th>
-                        <th className="py-1 pr-2">Photo</th>
-                        {v.pricesVary ? (
-                          <>
-                            {PRICE_FIELDS.map(([k, l]) => (
-                              <th key={k} className="py-1 pr-2">
-                                Customer {l} ($)
-                              </th>
-                            ))}
-                            {WHOLESALE_FIELDS.map(([k, l]) => (
-                              <th key={k} className="py-1 pr-2">
-                                Wholesale {l} ($)
-                              </th>
-                            ))}
-                          </>
-                        ) : null}
-                        <th className="py-1 pr-2">Qty</th>
-                        <th className="py-1 pr-2">SKU</th>
-                        <th className="py-1 pr-2">Visible</th>
-                        <th className="py-1" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {v.options.map((o, j) => (
-                        <tr key={j} className={`border-t border-[#f0ece4] ${o.visible ? "" : "opacity-60"}`}>
-                          <td className="py-1.5 pr-2">
-                            <input className={cell} value={o.value} onChange={(e) => updateOption(i, j, { value: e.target.value.slice(0, 60) })} />
-                          </td>
-                          <td className="py-1.5 pr-2">
-                            <button
-                              type="button"
-                              onClick={() => setImageFor({ v: i, o: j })}
-                              className="relative flex h-9 w-9 items-center justify-center overflow-hidden rounded-md border border-dashed border-[#C9A84C] bg-[#FAF7F2]"
-                              title="Link a photo"
-                            >
-                              {o.image ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img src={o.image} alt="" className="h-full w-full object-cover" />
-                              ) : (
-                                <ImagePlus className="h-4 w-4 text-[#8C6E28]" />
-                              )}
-                            </button>
-                          </td>
-                          {v.pricesVary
-                            ? [...PRICE_FIELDS, ...WHOLESALE_FIELDS].map(([k]) => (
-                                <td key={k} className="py-1.5 pr-2">
-                                  <input
-                                    className={cell}
-                                    inputMode="decimal"
-                                    placeholder="main"
-                                    value={o[k]}
-                                    onChange={(e) => updateOption(i, j, { [k]: e.target.value.replace(/[^\d.]/g, "") })}
-                                  />
-                                </td>
-                              ))
-                            : null}
-                          <td className="py-1.5 pr-2">
-                            <input
-                              className={cell}
-                              inputMode="numeric"
-                              placeholder="—"
-                              value={o.quantity}
-                              onChange={(e) => updateOption(i, j, { quantity: e.target.value.replace(/\D/g, "") })}
-                            />
-                          </td>
-                          <td className="py-1.5 pr-2">
-                            <input className={cell} value={o.sku} onChange={(e) => updateOption(i, j, { sku: e.target.value.slice(0, 60) })} />
-                          </td>
-                          <td className="py-1.5 pr-2">
-                            <button
-                              type="button"
-                              onClick={() => updateOption(i, j, { visible: !o.visible })}
-                              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${o.visible ? "bg-green-100 text-green-800" : "bg-[#eee] text-navy-600"}`}
-                            >
-                              {o.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-                              {o.visible ? "Visible" : "Hidden"}
-                            </button>
-                          </td>
-                          <td className="py-1.5">
-                            <button
-                              type="button"
-                              aria-label="Delete option"
-                              onClick={() => update(i, { options: v.options.filter((_, k) => k !== j) })}
-                              className="rounded-full p-1.5 text-red-700 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="mt-1 text-[10px] text-navy-500">
-                    A blank price uses the product&apos;s main price for that place. Qty 0 shows the option as &quot;Sold out&quot;; blank = no limit.
+                <div className="mt-3 space-y-2">
+                  {v.options.map((o, j) => (
+                    <div key={j} className={`rounded-lg border border-[#eee7db] bg-white p-2.5 ${o.visible ? "" : "opacity-60"}`}>
+                      <div className="flex items-center gap-2">
+                        <PhotoThumb image={o.image} onPick={() => setImageFor({ v: i, o: j })} onRemove={() => updateOption(i, j, { image: "" })} />
+                        <input
+                          className={`${cell} flex-1 font-semibold`}
+                          aria-label="Option"
+                          value={o.value}
+                          onChange={(e) => updateOption(i, j, { value: e.target.value.slice(0, 60) })}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateOption(i, j, { visible: !o.visible })}
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] font-semibold ${o.visible ? "bg-green-100 text-green-800" : "bg-[#eee] text-navy-600"}`}
+                        >
+                          {o.visible ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                          <span className="hidden min-[380px]:inline">{o.visible ? "Visible" : "Hidden"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete option"
+                          onClick={() => update(i, { options: v.options.filter((_, k) => k !== j) })}
+                          className="shrink-0 rounded-full p-1.5 text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {v.pricesVary ? (
+                        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                          {(
+                            [
+                              ["Customer price ($)", PRICE_FIELDS],
+                              ["Wholesale price ($)", WHOLESALE_FIELDS],
+                            ] as const
+                          ).map(([title, fields]) => (
+                            <div key={title}>
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-navy-600">{title}</p>
+                              <div className="mt-0.5 grid grid-cols-3 gap-1.5">
+                                {fields.map(([k, label]) => (
+                                  <label key={k} className="block text-[10px] text-navy-500">
+                                    {label === "Everywhere else" ? "Elsewhere" : label === "United States" ? "US" : label}
+                                    <input
+                                      className={`${cell} mt-0.5 min-w-0`}
+                                      inputMode="decimal"
+                                      placeholder="main"
+                                      value={o[k]}
+                                      onChange={(e) => updateOption(i, j, { [k]: e.target.value.replace(/[^\d.]/g, "") })}
+                                    />
+                                  </label>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className="mt-2 grid grid-cols-2 gap-1.5">
+                        <label className="block text-[10px] text-navy-500">
+                          Quantity
+                          <input
+                            className={`${cell} mt-0.5 min-w-0`}
+                            inputMode="numeric"
+                            placeholder="no limit"
+                            value={o.quantity}
+                            onChange={(e) => updateOption(i, j, { quantity: e.target.value.replace(/\D/g, "") })}
+                          />
+                        </label>
+                        <label className="block text-[10px] text-navy-500">
+                          SKU
+                          <input className={`${cell} mt-0.5 min-w-0`} placeholder="optional" value={o.sku} onChange={(e) => updateOption(i, j, { sku: e.target.value.slice(0, 60) })} />
+                        </label>
+                      </div>
+                    </div>
+                  ))}
+                  <p className="text-[10px] text-navy-500">
+                    A blank price uses the product&apos;s main price for that place. Quantity 0 shows the option as &quot;Sold out&quot;.
                   </p>
                 </div>
               ) : null}
@@ -474,8 +499,24 @@ function VariationsDialog({
                 })}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-navy-600">Upload product photos first, then link one here.</p>
+              <p className="mt-2 text-sm text-navy-600">No product photos yet — upload one below.</p>
             )}
+            <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-[#C9A84C] px-3 py-2.5 text-sm font-semibold text-[#8C6E28] hover:bg-[#FAF7F2]">
+              <ImagePlus className="h-4 w-4" />
+              {uploading ? "Uploading…" : "Upload new photo"}
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={uploading}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file && imageFor) void uploadFor(imageFor, file);
+                }}
+              />
+            </label>
+            {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}
             <div className="mt-4 flex justify-between">
               <button
                 type="button"
