@@ -1,5 +1,6 @@
 "use client";
 
+import { ProductVideo } from "@/components/ProductVideo";
 import {
   B2B_MIN_ORDER_QTY,
   formatPrice,
@@ -91,6 +92,8 @@ export default function ProductPage() {
   }, [wantsWholesale, wholesaleOk, status, slug, router, session?.user, promptSwitchToWholesale]);
   const { has, toggle } = useWishlist();
   const [active, setActive] = useState(0);
+  // true = the product video is shown in the big viewer instead of a photo.
+  const [showVideo, setShowVideo] = useState(false);
   const [added, setAdded] = useState(false);
   const [color, setColor] = useState("");
   const [material, setMaterial] = useState("");
@@ -268,6 +271,11 @@ export default function ProductPage() {
           <div>
             <div className="-mx-5 lg:mx-0">
             <div className="relative">
+              {showVideo && product.video ? (
+                <div className="aspect-square w-full overflow-hidden bg-black lg:rounded-2xl">
+                  <ProductVideo url={product.video} className="h-full w-full object-contain" label={`${product.name} video`} />
+                </div>
+              ) : (
               <ProductGalleryViewer
                 images={product.gallery.length ? product.gallery : [product.image]}
                 alt={product.listingImages?.[active]?.name || product.name}
@@ -284,6 +292,7 @@ export default function ProductPage() {
                 title={product.name}
                 priceLabel={formatPrice(displayPrice)}
               />
+              )}
               <button
                 type="button"
                 aria-label={has(product.slug) ? "Remove from wishlist" : "Add to wishlist"}
@@ -301,21 +310,32 @@ export default function ProductPage() {
                 <button
                   key={src + i}
                   onClick={() => {
+                    setShowVideo(false);
                     setActive(i);
                     const nextColor = product.listingImages?.[i]?.color;
                     if (nextColor) setColor(nextColor);
                   }}
                   className={`relative aspect-square overflow-hidden rounded-lg ${
-                    active === i ? "ring-2 ring-[#C9A84C]" : "ring-1 ring-black/5"
+                    !showVideo && active === i ? "ring-2 ring-[#C9A84C]" : "ring-1 ring-black/5"
                   }`}
                 >
                   <Image src={src} alt="" fill className="object-cover" sizes="96px" />
                 </button>
               ))}
+              {product.video ? (
+                <button
+                  type="button"
+                  aria-label="Play product video"
+                  onClick={() => setShowVideo(true)}
+                  className={`relative aspect-square overflow-hidden rounded-lg bg-black ${showVideo ? "ring-2 ring-[#C9A84C]" : "ring-1 ring-black/5"}`}
+                >
+                  <ProductVideo url={product.video} controls={false} className="pointer-events-none h-full w-full object-cover" />
+                  <span className="absolute inset-0 grid place-items-center">
+                    <span className="grid h-9 w-9 place-items-center rounded-full bg-white/90 pl-0.5 text-sm text-navy-950 shadow">▶</span>
+                  </span>
+                </button>
+              ) : null}
             </div>
-            {product.video ? (
-              <video src={product.video} controls playsInline preload="metadata" className="mt-3 w-full rounded-xl bg-black" aria-label={`${product.name} video`} />
-            ) : null}
             {/* Desktop: reviews fill the space under the product images (B2C and B2B), before the Items list. */}
             <div id="product-reviews" className="mt-6 hidden scroll-mt-[var(--site-nav)] border-t border-[#e6dfd2] pt-5 lg:block">
               <ProductReviews slug={product.slug} productName={product.name} reviews={productReviews} />

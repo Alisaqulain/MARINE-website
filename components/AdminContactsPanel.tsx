@@ -282,8 +282,8 @@ export function AdminContactsPanel({ canDelete }: { canDelete: boolean }) {
         ))}
       </div>
       <label className="relative block max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, phone, message" className="input pl-9" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-4 w-4 -translate-y-1/2 text-navy-400" />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, email, phone, message" className="input" style={{ paddingLeft: "2.25rem" }} />
       </label>
       <div className="overflow-hidden rounded-xl bg-white shadow-sm">
         {loading ? (

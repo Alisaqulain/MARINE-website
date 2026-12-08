@@ -483,18 +483,39 @@ function VariationsDialog({
                 {images.map((img) => {
                   const selected = photoOf(imageFor.v, imageFor.o) === img.url;
                   return (
-                    <button
-                      key={img.url}
-                      type="button"
-                      onClick={() => {
-                        setPhoto(imageFor.v, imageFor.o, selected ? "" : img.url);
-                        setImageFor(null);
-                      }}
-                      className={`aspect-square overflow-hidden rounded-lg border-2 ${selected ? "border-[#C9A84C]" : "border-transparent"}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt={img.name || ""} className="h-full w-full object-cover" />
-                    </button>
+                    <div key={img.url} className="relative">
+                      <button
+                        type="button"
+                        title={selected ? "Linked — tap to unlink" : "Select this photo"}
+                        onClick={() => {
+                          setPhoto(imageFor.v, imageFor.o, selected ? "" : img.url);
+                          setImageFor(null);
+                        }}
+                        className={`block aspect-square w-full overflow-hidden rounded-lg border-2 ${selected ? "border-[#C9A84C] ring-2 ring-[#C9A84C]/40" : "border-[#eee7db]"}`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={img.url} alt={img.name || ""} className="h-full w-full object-cover" />
+                        <span
+                          className={`absolute left-1 top-1 flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold shadow ${selected ? "bg-[#C9A84C] text-white" : "bg-white/90 ring-1 ring-[#C9A84C]"}`}
+                        >
+                          {selected ? "✓" : ""}
+                        </span>
+                      </button>
+                      {selected ? (
+                        <button
+                          type="button"
+                          aria-label="Remove photo from this option"
+                          title="Remove photo from this option"
+                          onClick={() => {
+                            setPhoto(imageFor.v, imageFor.o, "");
+                            setImageFor(null);
+                          }}
+                          className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow ring-2 ring-white"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      ) : null}
+                    </div>
                   );
                 })}
               </div>

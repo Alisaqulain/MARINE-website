@@ -411,7 +411,11 @@ export function AdminDashboard() {
       colors: productForm.colors,
       materials: productForm.materials,
       sizes: productForm.sizes,
-      variations: productForm.variations ?? [],
+      // A photo deleted from the product is also unlinked from its variation options.
+      variations: (productForm.variations ?? []).map((v) => ({
+        ...v,
+        options: v.options.map((o) => (o.image && !productForm.images.some((img) => img.url === o.image) ? { ...o, image: "" } : o)),
+      })),
       video: productForm.video ?? "",
       personalisationPrice: productForm.personalisationPrice,
     };
@@ -850,6 +854,7 @@ export function AdminDashboard() {
                     setProductForm((form) => ({ ...form, images, image: images[0]?.url ?? "" }))
                   }
                 />
+                <AdminProductVideoField value={productForm.video ?? ""} onChange={(video) => setProductForm((form) => ({ ...form, video }))} />
                 <input
                   className="input"
                   placeholder="Product name"
@@ -1160,7 +1165,6 @@ export function AdminDashboard() {
                     </span>
                   </label>
                 ))}
-                <AdminProductVideoField value={productForm.video ?? ""} onChange={(video) => setProductForm((form) => ({ ...form, video }))} />
                 <AdminVariationsEditor
                   value={productForm.variations}
                   images={productForm.images.filter((i) => i.url).map((i) => ({ url: i.url, name: i.name }))}
