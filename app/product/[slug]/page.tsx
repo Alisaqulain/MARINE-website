@@ -309,10 +309,13 @@ export default function ProductPage() {
                     active === i ? "ring-2 ring-[#C9A84C]" : "ring-1 ring-black/5"
                   }`}
                 >
-                  <Image src={src} alt="" fill className="object-cover" />
+                  <Image src={src} alt="" fill className="object-cover" sizes="96px" />
                 </button>
               ))}
             </div>
+            {product.video ? (
+              <video src={product.video} controls playsInline preload="metadata" className="mt-3 w-full rounded-xl bg-black" aria-label={`${product.name} video`} />
+            ) : null}
             {/* Desktop: reviews fill the space under the product images (B2C and B2B), before the Items list. */}
             <div id="product-reviews" className="mt-6 hidden scroll-mt-[var(--site-nav)] border-t border-[#e6dfd2] pt-5 lg:block">
               <ProductReviews slug={product.slug} productName={product.name} reviews={productReviews} />
@@ -417,11 +420,14 @@ export default function ProductPage() {
             {variations.map((v) => {
               const chosen = picked[v.name] ?? "";
               return (
-                <div key={v.name} className="mt-4">
-                  <label className="block text-[13px] font-medium text-navy-800">
-                    {v.name} <span className="text-red-700">*</span>
+                <div key={v.name} className="mt-3">
+                  {/* Name on the left, its dropdown beside it (phone and laptop). */}
+                  <label className="grid grid-cols-[minmax(84px,max-content)_1fr] items-center gap-3 text-[13px] font-medium text-navy-800">
+                    <span className="break-words">
+                      {v.name} <span className="text-red-700">*</span>
+                    </span>
                     <select
-                      className={`input mt-2 font-normal ${needVariant && !chosen ? "border-red-500" : ""}`}
+                      className={`input min-w-0 py-2 font-normal ${needVariant && !chosen ? "border-red-500" : ""}`}
                       value={chosen}
                       onChange={(e) => {
                         const next = { ...picked, [v.name]: e.target.value };
@@ -430,7 +436,15 @@ export default function ProductPage() {
                         setNeedVariant(false);
                         // Option linked to a photo: show that photo.
                         const photo = visibleOptions(v).find((o) => o.value === e.target.value)?.image;
-                        const index = photo ? product.gallery.indexOf(photo) : -1;
+                        // Same photo may be saved as a full URL or a path: compare the path.
+                        const pathOf = (u: string) => {
+                          try {
+                            return new URL(u, "https://x").pathname;
+                          } catch {
+                            return u;
+                          }
+                        };
+                        const index = photo ? product.gallery.findIndex((g) => pathOf(g) === pathOf(photo)) : -1;
                         if (index >= 0) setActive(index);
                       }}
                     >
@@ -444,7 +458,7 @@ export default function ProductPage() {
                       ))}
                     </select>
                   </label>
-                  {needVariant && !chosen ? <p className="mt-1 text-xs text-red-700">Please select a {v.name.toLowerCase()}.</p> : null}
+                  {needVariant && !chosen ? <p className="mt-1 text-right text-xs text-red-700">Please select a {v.name.toLowerCase()}.</p> : null}
                 </div>
               );
             })}

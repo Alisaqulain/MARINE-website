@@ -55,7 +55,7 @@ function parseOne(raw: unknown): Variation | undefined {
       return {
         value: String(row.value ?? "").trim().slice(0, 60),
         visible: row.visible === false ? false : undefined,
-        image: image && (image.startsWith("/") || /^https:\/\//.test(image)) ? image.slice(0, 500) : undefined,
+        image: image && (image.startsWith("/") || /^https?:\/\//.test(image)) ? image.slice(0, 500) : undefined,
         price: money(row.price),
         priceIndia: money(row.priceIndia),
         priceUs: money(row.priceUs),

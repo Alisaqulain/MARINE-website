@@ -30,9 +30,9 @@ function PhotoThumb({ image, onPick, onRemove, large }: { image: string; onPick:
           onClick={onRemove}
           aria-label="Remove photo"
           title="Remove photo"
-          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-600 text-white shadow"
+          className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 text-white shadow ring-2 ring-white"
         >
-          <X className="h-3 w-3" />
+          <X className="h-3.5 w-3.5" />
         </button>
       ) : null}
     </div>
@@ -518,16 +518,20 @@ function VariationsDialog({
             </label>
             {error ? <p className="mt-2 text-xs text-red-700">{error}</p> : null}
             <div className="mt-4 flex justify-between">
-              <button
-                type="button"
-                className="text-xs font-semibold text-red-700 underline"
-                onClick={() => {
-                  setPhoto(imageFor.v, imageFor.o, "");
-                  setImageFor(null);
-                }}
-              >
-                Remove photo
-              </button>
+              {photoOf(imageFor.v, imageFor.o) ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50"
+                  onClick={() => {
+                    setPhoto(imageFor.v, imageFor.o, "");
+                    setImageFor(null);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Remove photo
+                </button>
+              ) : (
+                <span />
+              )}
               <button type="button" className="rounded-full border px-4 py-1.5 text-sm" onClick={() => setImageFor(null)}>
                 Close
               </button>

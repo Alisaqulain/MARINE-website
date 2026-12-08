@@ -29,6 +29,7 @@ function adminToProduct(doc: AdminProduct): Product & { _createdAt?: number } {
     colors: colorsFromImages(listingImages, doc.colors),
     sizes: doc.sizes,
     variations: productVariations(doc),
+    video: doc.video || undefined,
     variationBase: { price: doc.price, priceIndia: doc.priceIndia, priceUs: doc.priceUs, wholesale: doc.wholesaleFrom, wholesaleIndia: doc.wholesalePriceIndia, wholesaleUs: doc.wholesalePriceUs },
     quantity: doc.quantity,
     wholesaleQuantity: doc.wholesaleQuantity,

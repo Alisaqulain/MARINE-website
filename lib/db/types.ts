@@ -143,6 +143,8 @@ export type AdminProduct = {
   variation?: import("@/lib/variations").Variation | null;
   /** Etsy-style variations (max 2), see lib/variations.ts. */
   variations?: import("@/lib/variations").Variation[];
+  /** Product video (/api/media/… MP4/WebM/MOV), shown on the product page. */
+  video?: string;
   images?: { url: string; name: string; color: string; text: string; textX?: number; textY?: number; adjust?: AdminProduct["imageAdjust"] }[];
   tags?: string[];
   /** Regional shelf prices in USD. `price` is Everywhere else. */

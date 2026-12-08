@@ -22,6 +22,7 @@ export function parseProductExtras(body: Record<string, unknown>): Pick<
   | "materials"
   | "sizes"
   | "variations"
+  | "video"
   | "quantity"
   | "wholesaleQuantity"
   | "stock"
@@ -77,6 +78,8 @@ export function parseProductExtras(body: Record<string, unknown>): Pick<
     sizes: stringList(body.sizes),
     // undefined = field not sent (keep what is saved); [] = the admin removed all variations.
     variations: body.variations === undefined ? undefined : parseVariations(body.variations),
+    // "" = removed; only our own uploads (or https links) are kept.
+    video: body.video === undefined ? undefined : /^(\/api\/media\/|https:\/\/)/.test(String(body.video)) ? String(body.video).slice(0, 500) : "",
     quantity: quantity != null && Number.isFinite(quantity) ? quantity : undefined,
     wholesaleQuantity:
       body.wholesaleQuantity != null && body.wholesaleQuantity !== "" && Number.isFinite(Number(body.wholesaleQuantity))

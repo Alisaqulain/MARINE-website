@@ -34,6 +34,7 @@ import { AdminTestimonialForm } from "@/components/AdminTestimonialForm";
 import { AdminShipmentsPanel } from "@/components/AdminShipmentsPanel";
 import { AdminOrdersPanel } from "@/components/AdminOrdersPanel";
 import { AdminContactsPanel } from "@/components/AdminContactsPanel";
+import { AdminProductVideoField } from "@/components/AdminProductVideoField";
 import { AdminVariationsEditor, variationDraftsFrom, type VariationDraft } from "@/components/AdminVariationsEditor";
 import { AdminAiPanel } from "@/components/AdminAiPanel";
 import { AdminWhatsAppPanel } from "@/components/AdminWhatsAppPanel";
@@ -205,6 +206,7 @@ export function AdminDashboard() {
     materials: "",
     sizes: "",
     variations: [] as VariationDraft[],
+    video: "",
     personalisationPrice: "",
   });
   const [productForm, setProductForm] = useState(emptyProductForm());
@@ -410,6 +412,7 @@ export function AdminDashboard() {
       materials: productForm.materials,
       sizes: productForm.sizes,
       variations: productForm.variations ?? [],
+      video: productForm.video ?? "",
       personalisationPrice: productForm.personalisationPrice,
     };
   }
@@ -497,6 +500,7 @@ export function AdminDashboard() {
       materials: Array.isArray(p.materials) ? p.materials.join(", ") : "",
       sizes: Array.isArray(p.sizes) ? p.sizes.join(", ") : "",
       variations: variationDraftsFrom(p),
+      video: typeof p.video === "string" ? p.video : "",
       tags: Array.isArray(p.tags) ? p.tags.map(String).slice(0, 13) : [],
       personalisationPrice:
         p.personalisationPrice != null && p.personalisationPrice !== ""
@@ -1156,6 +1160,7 @@ export function AdminDashboard() {
                     </span>
                   </label>
                 ))}
+                <AdminProductVideoField value={productForm.video ?? ""} onChange={(video) => setProductForm((form) => ({ ...form, video }))} />
                 <AdminVariationsEditor
                   value={productForm.variations}
                   images={productForm.images.filter((i) => i.url).map((i) => ({ url: i.url, name: i.name }))}
