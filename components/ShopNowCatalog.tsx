@@ -32,7 +32,9 @@ function mixed<T>(items: T[], seed: number): T[] {
 }
 
 export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
-  const [catalogProducts, setCatalogProducts] = useState<Product[]>(staticProducts);
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>([]);
+  // Live catalogue only: the old built-in demo products are no longer shown while it loads.
+  const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [parent, setParent] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
@@ -72,9 +74,10 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
     const channel = retail ? "retail" : "wholesale";
     void loadCatalog(channel)
       .then((items) => {
-        if (items.length) setCatalogProducts(items);
+        setCatalogProducts(items);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoaded(true));
   }, [retail]);
 
   useEffect(() => {
@@ -408,7 +411,7 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
           </div>
           {list.length === 0 ? (
             <p className="py-10 text-center text-sm text-[#666]">
-              {query.trim() ? "No products match your search." : "No products in this category yet."}
+              {!loaded ? "Loading products…" : query.trim() ? "No products match your search." : "No products in this category yet."}
             </p>
           ) : null}
           {list.length > limit ? (

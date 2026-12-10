@@ -18,7 +18,7 @@ export function SearchModal({
 }) {
   const [q, setQ] = useState("");
   const { priceFor } = useRegion();
-  const [products, setProducts] = useState<Product[]>(staticProducts);
+  const [products, setProducts] = useState<Product[]>([]);
 
   // Warm the live catalogue on mount so newly added products (e.g. test1) are searchable.
   // Shared, cached catalogue (lib/catalog-client): warmed on mount, refreshed when the search opens if older than a minute.

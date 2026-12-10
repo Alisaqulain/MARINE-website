@@ -54,10 +54,8 @@ export function HomeAllProducts() {
   const { data: session } = useSession();
   const wholesaleOk = canAccessWholesale(session?.user);
   const { promptSwitchToWholesale } = useWholesaleGate();
-  const [retailProducts, setRetailProducts] = useState<Product[]>(staticProducts);
-  const [wholesaleProducts, setWholesaleProducts] = useState<Product[]>(() =>
-    staticProducts.filter((p) => p.wholesaleFrom ?? p.moq)
-  );
+  const [retailProducts, setRetailProducts] = useState<Product[]>([]);
+  const [wholesaleProducts, setWholesaleProducts] = useState<Product[]>([]);
 
   useEffect(() => {
     let cancelled = false;

@@ -2,7 +2,7 @@
 
 import { ProductImage } from "@/components/ProductImage";
 import { imageAdjustStyle, lowStockMessage } from "@/lib/product-display";
-import { ChevronDown, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ShopSale } from "@/lib/sales";
 import { saleWindowLive } from "@/lib/sale-time";
@@ -100,17 +100,7 @@ export function AdminProductList({
             <button type="button" className="grid h-9 w-9 place-items-center" onClick={onToggleAll} aria-label="Select all listings">
               <input readOnly type="checkbox" checked={allSelected} className="h-4 w-4 pointer-events-none" />
             </button>
-            <button type="button" className="grid h-9 w-7 place-items-center border-l border-[#eee]" onClick={() => setMenu(menu === "select" ? null : "select")} aria-label="Selection options">
-              <ChevronDown className="h-4 w-4" />
-            </button>
           </div>
-          {menu === "select" ? (
-            <div className="absolute left-0 z-20 mt-1 w-36 rounded-xl border bg-white py-1 text-sm shadow-lg">
-              <button type="button" className="block w-full px-3 py-2 text-left hover:bg-[#faf8f4]" onClick={() => { onToggleAll(); setMenu(null); }}>
-                {allSelected ? "Clear page" : "Select page"}
-              </button>
-            </div>
-          ) : null}
         </div>
         <button type="button" disabled={busy || !canEdit} className="rounded-full border border-[#ddd] bg-white px-4 py-2 text-sm disabled:opacity-40" onClick={() => void run("renew", selected)}>
           Renew
@@ -135,7 +125,7 @@ export function AdminProductList({
         ) : null}
         <div className="relative">
           <button type="button" className="inline-flex items-center gap-1 rounded-full border border-[#ddd] bg-white px-4 py-2 text-sm" onClick={() => setMenu(menu === "edit" ? null : "edit")}>
-            Editing options <ChevronDown className="h-4 w-4" />
+            Editing Listing
           </button>
           {menu === "edit" ? (
             <div className="absolute left-0 z-20 mt-1 w-44 rounded-xl border bg-white py-1 text-sm shadow-lg">

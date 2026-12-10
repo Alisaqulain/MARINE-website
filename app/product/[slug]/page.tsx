@@ -54,11 +54,13 @@ import { loadCatalog } from "@/lib/catalog-client";
 
 export default function ProductPage() {
   const { slug } = useParams<{ slug: string }>();
-  const [product, setProduct] = useState<Product | undefined>(() => getProduct(slug));
+  const [product, setProduct] = useState<Product | undefined>(undefined);
+  // Live product only (no flash of the old built-in copy): "Piece not found" waits for the answer.
+  const [loadingProduct, setLoadingProduct] = useState(true);
 
   useEffect(() => {
-    const local = getProduct(slug);
-    setProduct(local);
+    setProduct(undefined);
+    setLoadingProduct(true);
     void fetch(`/api/catalog/product/${encodeURIComponent(slug)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : r.status === 404 ? { gone: true } : null))
       .then((data) => {
@@ -66,7 +68,8 @@ export default function ProductPage() {
         if (data?.gone) setProduct(undefined);
         else if (data?.product) setProduct(data.product);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoadingProduct(false));
   }, [slug]);
   const b2bQuery = useSearchParams().get("b2b") === "1";
   const pathname = usePathname();
@@ -164,6 +167,9 @@ export default function ProductPage() {
       : null;
   }, [product, shopItems]);
 
+  if (!product && loadingProduct) {
+    return <div className="mx-auto max-w-3xl px-4 py-24 text-center text-sm text-navy-600">Loading…</div>;
+  }
   if (!product) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-24 text-center">

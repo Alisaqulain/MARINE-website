@@ -27,7 +27,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   const action = String(body?.action || "");
-  const ownerOnly = action === "vapi_sync" || action === "approve_callback" || action === "wa_expand_message" || action === "wa_expand_inbound" || action === "wa_conversation" || action === "wa_manual_reply" || action === "wa_resend" || action === "wa_reconcile_resend";
+  const ownerOnly = action === "vapi_sync" || action === "approve_callback" || action === "wa_expand_message" || action === "wa_expand_inbound" || action === "wa_conversation" || action === "wa_delete_conversation" || action === "wa_manual_reply" || action === "wa_resend" || action === "wa_reconcile_resend";
   const { error, session } = await requireAdminSession(ownerOnly ? "team" : "addProduct");
   if (error) return error;
   const actor = session?.user?.email || "admin";
@@ -85,6 +85,25 @@ export async function POST(req: Request) {
         from,
         messages: rows.map((r) => ({ direction: r.direction, text: String(r.text ?? ""), at: String(r.at ?? ""), status: r.status, manual: Boolean(r.manual) })),
       });
+    }
+
+    // Delete a whole conversation from the admin inbox (our database only; nothing is sent to WhatsApp).
+    // Main admin only; a copy is kept in ai_wa_messages_deleted.
+    if (action === "wa_delete_conversation") {
+      if (!isSuperAdminEmail(actor)) return NextResponse.json({ error: "Only the main admin can delete WhatsApp conversations." }, { status: 403 });
+      const first = await messages.findOne({ wamid: id, direction: "in" });
+      const from = String(first?.from || "");
+      if (!from) return NextResponse.json({ error: "Conversation not found." }, { status: 404 });
+      const col = (await getDb()).collection("ai_wa_messages");
+      const filter = { $or: [{ from, direction: "in" }, { to: from, direction: "out" }] };
+      const docs = await col.find(filter).toArray();
+      if (docs.length) {
+        const deletedAt = new Date().toISOString();
+        await (await getDb()).collection("ai_wa_messages_deleted").insertMany(docs.map((d) => ({ ...d, deletedAt, deletedBy: actor })));
+        await col.deleteMany({ _id: { $in: docs.map((d) => d._id) } });
+      }
+      await audit({ conversation: from.slice(-4), deleted: docs.length });
+      return NextResponse.json({ ok: true, deleted: docs.length });
     }
 
     if (action === "wa_mark_resolved") {
@@ -173,9 +192,22 @@ export async function POST(req: Request) {
     return call.ok ? NextResponse.json({ ok: true, callId: call.callId }) : NextResponse.json({ error: call.error }, { status: 502 });
   }
 
-  if (action === "training_list" || action === "training_save" || action === "training_delete") {
+  if (action === "training_list" || action === "training_save" || action === "training_delete" || action === "training_bulk") {
     try {
-      if (action === "training_save") {
+      if (action === "training_bulk") {
+        // Many questions at once (pasted list). Up to 200 per call.
+        const items = (Array.isArray(body?.items) ? body.items : []).slice(0, 200) as { question?: unknown; answer?: unknown }[];
+        if (!items.length) throw new Error("Nothing to add.");
+        let added = 0;
+        for (const it of items) {
+          await saveTraining({ agent: body?.agent, question: it.question, answer: it.answer, actor });
+          added += 1;
+        }
+        await audit({ trainingBulk: added });
+      } else if (action === "training_delete" && Array.isArray(body?.ids)) {
+        for (const one of (body.ids as unknown[]).slice(0, 200)) await deleteTraining(String(one));
+        await audit({ trainingDeleted: (body.ids as unknown[]).length });
+      } else if (action === "training_save") {
         const id = await saveTraining({ id: typeof body?.id === "string" ? body.id : undefined, agent: body?.agent, question: body?.question, answer: body?.answer, actor });
         await audit({ trainingId: id });
       } else if (action === "training_delete") {
