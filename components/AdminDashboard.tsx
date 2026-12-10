@@ -35,6 +35,7 @@ import { AdminShipmentsPanel } from "@/components/AdminShipmentsPanel";
 import { AdminOrdersPanel } from "@/components/AdminOrdersPanel";
 import { AdminContactsPanel } from "@/components/AdminContactsPanel";
 import { AdminProductVideoField } from "@/components/AdminProductVideoField";
+import { AdminProductExport } from "@/components/AdminProductExport";
 import { AdminVariationsEditor, variationDraftsFrom, type VariationDraft } from "@/components/AdminVariationsEditor";
 import { AdminAiPanel } from "@/components/AdminAiPanel";
 import { AdminWhatsAppPanel } from "@/components/AdminWhatsAppPanel";
@@ -808,6 +809,10 @@ export function AdminDashboard() {
                     </select>
                   </label>
                 </div>
+                <AdminProductExport
+                  selectedIds={productPick.selected}
+                  allUrl={`/api/admin/products?channel=${panel === "wholesale" ? "wholesale" : "retail"}&page=1&pageSize=1000&sort=${productSort}&filter=${productFilter}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`}
+                />
                 <AdminProductList
                   products={products}
                   canDelete={canDelete}

@@ -60,9 +60,11 @@ export default function ProductPage() {
     const local = getProduct(slug);
     setProduct(local);
     void fetch(`/api/catalog/product/${encodeURIComponent(slug)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => (r.ok ? r.json() : r.status === 404 ? { gone: true } : null))
       .then((data) => {
-        if (data?.product) setProduct(data.product);
+        // Switched off in admin: show "not found" like the server does (not the old built-in copy).
+        if (data?.gone) setProduct(undefined);
+        else if (data?.product) setProduct(data.product);
       })
       .catch(() => {});
   }, [slug]);
@@ -75,7 +77,7 @@ export default function ProductPage() {
   const wantsWholesale = b2bQuery || wholesalePath;
   const b2b = wantsWholesale && wholesaleOk;
   const { promptSwitchToWholesale } = useWholesaleGate();
-  const { add, buyNow } = useCart();
+  const { add, buyNow, lines: cartLines } = useCart();
   const { priceFor, region } = useRegion();
 
   useEffect(() => {
@@ -225,7 +227,13 @@ export default function ProductPage() {
     image: product.image,
   } as const;
 
+  // Once this product (with the same options) is in the cart, the button reads "Added to Cart" and is locked.
+  const inCart = cartLines.some(
+    (l) => l.slug === product.slug && Boolean(l.b2b) === b2b && (l.variant ?? "") === (lineOptions.variant ?? "")
+  );
+
   const handleAdd = () => {
+    if (inCart) return;
     if (outOfStock) return;
     if (hasVariation && !picks) return setNeedVariant(true);
     add(product.slug, orderQty, lineOptions);
@@ -608,8 +616,8 @@ export default function ProductPage() {
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <button onClick={handleAdd} className="btn-navy" disabled={outOfStock}>
-                {outOfStock ? unavailableLabel : added ? "Added to Cart" : "Add to Cart"}
+              <button onClick={handleAdd} className="btn-navy disabled:cursor-not-allowed disabled:opacity-70" disabled={outOfStock || inCart || added}>
+                {outOfStock ? unavailableLabel : inCart || added ? "Added to Cart ✓" : "Add to Cart"}
               </button>
               {outOfStock ? (
                 <span className="btn-gold text-center opacity-50">Buy Now</span>
