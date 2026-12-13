@@ -123,30 +123,22 @@ export function AdminProductList({
             Delete
           </button>
         ) : null}
-        <div className="relative">
-          <button type="button" className="inline-flex items-center gap-1 rounded-full border border-[#ddd] bg-white px-4 py-2 text-sm" onClick={() => setMenu(menu === "edit" ? null : "edit")}>
-            Editing Listing
-          </button>
-          {menu === "edit" ? (
-            <div className="absolute left-0 z-20 mt-1 w-44 rounded-xl border bg-white py-1 text-sm shadow-lg">
-              <button
-                type="button"
-                className="block w-full px-3 py-2 text-left hover:bg-[#faf8f4]"
-                onClick={() => {
-                  const chosen = products.find((product) => selected.includes(String(product.id)));
-                  setMenu(null);
-                  if (!chosen || !canEdit) {
-                    window.alert("Select one listing to edit.");
-                    return;
-                  }
-                  onEdit(chosen);
-                }}
-              >
-                Edit listing
-              </button>
-            </div>
-          ) : null}
-        </div>
+        {/* Edit Listing: opens the ticked listing straight away (no dropdown). */}
+        <button
+          type="button"
+          disabled={!canEdit}
+          className="rounded-full border border-[#ddd] bg-white px-4 py-2 text-sm disabled:opacity-40"
+          onClick={() => {
+            const chosen = products.find((product) => selected.includes(String(product.id)));
+            if (!chosen) {
+              window.alert("Select one listing to edit.");
+              return;
+            }
+            onEdit(chosen);
+          }}
+        >
+          Edit Listing
+        </button>
       </div>
       {products.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-navy-600">No products loaded. Check MongoDB connection on /test</p>

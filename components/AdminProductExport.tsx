@@ -1,7 +1,7 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Row = Record<string, unknown>;
 
@@ -67,6 +67,9 @@ function tableHtml(rows: Row[]) {
  */
 export function AdminProductExport({ selectedIds, allUrl }: { selectedIds: string[]; allUrl: string }) {
   const [scope, setScope] = useState<"all" | "selected">("all");
+  // Ticking products switches the export to "Selected (n)" automatically; clearing them goes back to All.
+  const hasSelection = selectedIds.length > 0;
+  useEffect(() => setScope(hasSelection ? "selected" : "all"), [hasSelection]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 

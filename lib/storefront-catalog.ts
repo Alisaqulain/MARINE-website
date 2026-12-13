@@ -138,6 +138,16 @@ export async function getStorefrontProducts(channel?: "retail" | "wholesale"): P
   const cache = catalogCache();
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CATALOG_TTL_MS) return hit.value;
+  if (hit && !(hit as { refreshing?: boolean }).refreshing) {
+    // Stale: answer at once with the last list and rebuild in the background (visitors never wait for MongoDB).
+    (hit as { refreshing?: boolean }).refreshing = true;
+    const next = buildStorefrontProducts(channel);
+    next
+      .then(() => cache.set(key, { at: Date.now(), value: next }))
+      .catch(() => ((hit as { refreshing?: boolean }).refreshing = false));
+    return hit.value;
+  }
+  if (hit) return hit.value;
   const value = buildStorefrontProducts(channel);
   cache.set(key, { at: Date.now(), value });
   // A failed build must not be cached.
