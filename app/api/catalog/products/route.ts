@@ -1,4 +1,3 @@
-import { gzipSync } from "node:zlib";
 import { NextResponse } from "next/server";
 import { getStorefrontProducts } from "@/lib/storefront-catalog";
 import { productReviewStats } from "@/lib/product-reviews";
@@ -36,11 +35,6 @@ export async function GET(req: Request) {
       reviews: real?.count ?? 0,
     };
   });
-  const json = JSON.stringify({ items });
-  const headers: Record<string, string> = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", Vary: "Accept-Encoding" };
-  // nginx does not gzip JSON here, so compress it ourselves (about 1.8 MB → ~150 KB).
-  if ((req.headers.get("accept-encoding") || "").includes("gzip")) {
-    return new NextResponse(new Uint8Array(gzipSync(json)), { headers: { ...headers, "Content-Encoding": "gzip" } });
-  }
-  return new NextResponse(json, { headers });
+  // Plain JSON: a hand-made gzip response lost its Content-Encoding header behind the proxy and browsers could not read it.
+  return NextResponse.json({ items }, { headers: { "Cache-Control": "no-store" } });
 }
