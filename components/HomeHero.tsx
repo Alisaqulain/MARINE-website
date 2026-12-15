@@ -161,7 +161,7 @@ export function HomeHero() {
             }`}
           >
             <div
-              className={`${i === 0 ? "hidden sm:flex" : "flex"} ${
+              className={`relative z-10 ${i === 0 ? "hidden sm:flex" : "flex"} ${
                 slide.at.center || slide.mobileDock
                   ? "flex-row flex-nowrap items-center justify-center gap-2 sm:gap-2 md:gap-3"
                   : "flex-row flex-nowrap items-center justify-center gap-1.5 sm:flex-col sm:gap-2 md:gap-3"
@@ -185,11 +185,11 @@ export function HomeHero() {
                 href={company.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group -mt-1.5 flex flex-nowrap items-center gap-2 whitespace-nowrap sm:-mt-0.5 sm:gap-3"
+                className="group relative z-0 mt-1 flex w-fit flex-nowrap items-center gap-2 whitespace-nowrap sm:mt-2 sm:gap-3"
               >
                 <span className="relative grid h-8 w-8 shrink-0 place-items-center sm:h-11 sm:w-11 lg:h-14 lg:w-14">
-                  <span className="absolute inset-0 rounded-full bg-[#F6BE52]/50 animate-story-ring group-hover:[animation-play-state:paused]" />
-                  <span className="absolute inset-0 rounded-full bg-[#FFD56A]/40 animate-story-ring [animation-delay:1s] group-hover:[animation-play-state:paused]" />
+                  <span className="pointer-events-none absolute inset-0 rounded-full bg-[#F6BE52]/50 animate-story-ring group-hover:[animation-play-state:paused]" />
+                  <span className="pointer-events-none absolute inset-0 rounded-full bg-[#FFD56A]/40 animate-story-ring [animation-delay:1s] group-hover:[animation-play-state:paused]" />
                   <span className="relative z-10 grid h-full w-full place-items-center rounded-full bg-[#F6BE52] text-[#0B1D36] ring-2 ring-[#FFE7A8]/90 shadow-[0_0_28px_rgba(246,190,82,0.85)] transition animate-story-pulse group-hover:bg-[#ffd56a] group-hover:[animation-play-state:paused]">
                     <Play className="ml-0.5 h-3.5 w-3.5 fill-current sm:h-5 sm:w-5 lg:h-6 lg:w-6" />
                   </span>
