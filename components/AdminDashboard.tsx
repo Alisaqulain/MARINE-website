@@ -434,18 +434,21 @@ export function AdminDashboard() {
     }
     const payload = productPayload();
 
-    if (editing?.mongoId) {
-      await fetch(`/api/admin/products/${editing.mongoId}`, {
-        method: "PATCH",
+    let res: Response;
+    try {
+      res = await fetch(editing?.mongoId ? `/api/admin/products/${editing.mongoId}` : "/api/admin/products", {
+        method: editing?.mongoId ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-    } else {
-      await fetch("/api/admin/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+    } catch {
+      window.alert("Could not reach the server. The product was not saved.");
+      return;
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      window.alert(`Product was not saved: ${data?.error || `server error ${res.status}`}`);
+      return;
     }
 
     setProductForm(emptyProductForm());

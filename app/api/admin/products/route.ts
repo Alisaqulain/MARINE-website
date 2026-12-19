@@ -147,8 +147,9 @@ async function handlePOST(req: Request) {
   const body = await req.json();
   const now = new Date();
   const name = String(body.name ?? "").trim();
-  const slug = String(body.slug ?? "").trim() || slugify(name);
-  if (!name || !slug) {
+  const explicitSlug = String(body.slug ?? "").trim();
+  const baseSlug = explicitSlug || slugify(name);
+  if (!name || !baseSlug) {
     return NextResponse.json({ error: "Product name is required." }, { status: 400 });
   }
 
@@ -161,7 +162,16 @@ async function handlePOST(req: Request) {
 
   const db = await getDb();
   const col = db.collection<AdminProduct>("products");
-  const existing = await col.findOne({ slug });
+  // A slug sent by the client means "edit this listing". A new product never overwrites another
+  // listing (MongoDB or static catalogue) that happens to share its name: it gets a free slug instead.
+  let slug = baseSlug;
+  if (!explicitSlug) {
+    const catalogSlugs = new Set(catalogProductsForAdmin(null).map((row) => row.slug));
+    for (let n = 2; catalogSlugs.has(slug) || (await col.findOne({ slug }, { projection: { _id: 1 } })); n++) {
+      slug = `${baseSlug}-${n}`;
+    }
+  }
+  const existing = explicitSlug ? await col.findOne({ slug }) : null;
 
   const shared = {
     slug,
