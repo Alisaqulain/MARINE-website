@@ -58,6 +58,18 @@ export type OrderRecord = {
   paymentMethod?: "razorpay" | "paypal";
   paypalOrderId?: string;
   paypalCaptureId?: string;
+  /**
+   * Payment lifecycle beside `status` (set by PayPal webhooks / capture). `status` stays "paid" after a refund,
+   * reversal or dispute so history is preserved; this field says what happened to the money afterwards.
+   */
+  paymentState?: "pending_review" | "declined" | "refunded" | "partially_refunded" | "reversed";
+  /** PayPal's reason for a pending/declined/reversed capture (e.g. PENDING_REVIEW). */
+  paymentStateReason?: string;
+  refundedTotal?: number;
+  refundIds?: string[];
+  dispute?: { id: string; status: string; outcome?: string; reason?: string; updatedAt: string };
+  /** Append-only payment event history (newest last, capped). No card or personal data. */
+  paymentEvents?: { at: string; source: "webhook" | "capture" | "admin"; type: string; eventId?: string; detail?: string }[];
   paidAt?: string;
   estimatedDelivery: string;
   createdAt: string;
@@ -412,4 +424,50 @@ export async function sendOrderConfirmation(order: OrderRecord) {
 export function whatsappConfirmUrl(order: OrderRecord) {
   const msg = `Hello ${company.name}, my order ${order.id} is paid ($${order.amount.toFixed(2)}). Please confirm shipping to ${order.city}, ${order.country}.`;
   return `${companyWhatsApp}?text=${encodeURIComponent(msg)}`;
+}
+
+/** Find an order by its PayPal order id or PayPal capture id (webhooks for refunds/disputes only carry the capture). */
+export async function findOrderByPayPal(ref: { paypalOrderId?: string; captureId?: string }) {
+  const { getDb } = await import("@/lib/mongodb");
+  const db = await getDb();
+  const or: Record<string, string>[] = [];
+  if (ref.paypalOrderId) or.push({ paypalOrderId: ref.paypalOrderId });
+  if (ref.captureId) or.push({ paypalCaptureId: ref.captureId });
+  if (!or.length) return null;
+  const doc = await db.collection<OrderRecord>("orders").findOne({ $or: or });
+  if (!doc) return null;
+  const { _id: _ignored, ...order } = doc as OrderRecord & { _id?: unknown };
+  store().set(order.id, order);
+  return order;
+}
+
+type PaymentEvent = NonNullable<OrderRecord["paymentEvents"]>[number];
+
+/**
+ * Apply a payment-lifecycle change atomically. `guard` is extra match criteria (e.g. status not paid), so a
+ * concurrent paid transition is never overwritten. Returns true when the order was changed.
+ */
+export async function applyPaymentChange(
+  orderId: string,
+  change: { set?: Partial<OrderRecord>; guard?: Record<string, unknown>; event: PaymentEvent; inc?: Record<string, number>; addRefundId?: string; unset?: string[] }
+) {
+  const { getDb } = await import("@/lib/mongodb");
+  const db = await getDb();
+  const orders = db.collection<OrderRecord>("orders");
+  const filter: Record<string, unknown> = { id: orderId, ...(change.guard ?? {}) };
+  if (change.addRefundId) filter.refundIds = { $ne: change.addRefundId };
+  const update: Record<string, unknown> = {
+    $push: { paymentEvents: { $each: [change.event], $slice: -50 } },
+  };
+  if (change.set && Object.keys(change.set).length) update.$set = change.set;
+  if (change.inc) update.$inc = change.inc;
+  if (change.unset?.length) update.$unset = Object.fromEntries(change.unset.map((k) => [k, ""]));
+  if (change.addRefundId) update.$addToSet = { refundIds: change.addRefundId };
+  const res = await orders.updateOne(filter, update);
+  const fresh = await orders.findOne({ id: orderId });
+  if (fresh) {
+    const { _id: _ignored, ...order } = fresh as OrderRecord & { _id?: unknown };
+    store().set(order.id, order);
+  }
+  return res.modifiedCount === 1;
 }

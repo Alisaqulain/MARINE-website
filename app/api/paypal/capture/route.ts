@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  applyPaymentChange,
   fulfillPaidOrder,
   getOrderDurable,
   markPaidOnce,
@@ -8,12 +9,13 @@ import {
   sendOrderConfirmation,
   whatsappConfirmUrl,
 } from "@/lib/orders";
-import { captureMatches, capturePayPalOrder, paypalConfigured } from "@/lib/paypal";
+import { captureMatches, capturePayPalOrder, paypalEnvProblem } from "@/lib/paypal";
 import { reconcilePayPalOrder } from "@/lib/paypal-reconcile";
 
 export async function POST(req: Request) {
-  if (!paypalConfigured()) {
-    return NextResponse.json({ error: "PayPal is not configured on the server." }, { status: 503 });
+  const problem = paypalEnvProblem();
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 503 });
   }
 
   const body = await req.json().catch(() => null);
@@ -39,10 +41,30 @@ export async function POST(req: Request) {
   try {
     const captured = await capturePayPalOrder(paypalOrderId);
     const check = captureMatches(order.amount, captured);
+    if (check.pending && check.amountOk) {
+      // PayPal accepted the payment but is holding it (review, currency acceptance, etc.). Not paid, not failed:
+      // the PAYMENT.CAPTURE.COMPLETED webhook (or admin "Check PayPal") will finish it.
+      const reason = captured.purchase_units?.[0]?.payments?.captures?.[0]?.status_details?.reason ?? "UNKNOWN";
+      await applyPaymentChange(order.id, {
+        guard: { status: { $ne: "paid" } },
+        set: { paymentState: "pending_review", paymentStateReason: reason, paypalCaptureId: check.captureId },
+        event: { at: new Date().toISOString(), source: "capture", type: "CAPTURE_PENDING", detail: `pending: ${reason}` },
+      });
+      return NextResponse.json(
+        {
+          ok: false,
+          pending: true,
+          orderId: order.id,
+          message:
+            "PayPal has received your payment and is reviewing it. Your order is not confirmed yet. We'll email you as soon as PayPal completes it. Please don't pay again.",
+        },
+        { status: 202 }
+      );
+    }
     if (!check.paid || !check.amountOk || (check.customId && check.customId !== order.id)) {
       order.status = "failed";
       saveOrder(order);
-      return NextResponse.json({ error: "PayPal payment could not be verified." }, { status: 400 });
+      return NextResponse.json({ error: "PayPal payment could not be verified, so this order is not confirmed. Please contact us before paying again." }, { status: 400 });
     }
     // Phase 2 commerce 1: only the caller that wins the conditional paid transition fulfils and emails.
     const won = await markPaidOnce(order, { paypalCaptureId: check.captureId, paidAt: new Date().toISOString() });

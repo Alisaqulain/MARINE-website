@@ -28,6 +28,10 @@ type OrderRow = {
   emailSent: boolean;
   closed: "" | "cancelled" | "refunded";
   closedAt: string;
+  paymentState?: string;
+  paymentStateReason?: string;
+  refundedTotal?: number;
+  dispute?: string;
 };
 
 type Filter = "all" | "pending" | "paid" | "processing" | "shipped" | "delivered" | "cancelled" | "refunded";
@@ -304,6 +308,14 @@ export function AdminOrdersPanel() {
                           </p>
                           {o.paidAt ? <p className="text-navy-700">Paid {when(o.paidAt)}</p> : null}
                           {o.paymentRef ? <p className="break-all text-xs text-navy-500">Ref {o.paymentRef}</p> : null}
+                          {o.paymentState ? (
+                            <p className="text-xs font-medium text-red-700">
+                              PayPal: {o.paymentState.replace(/_/g, " ")}
+                              {o.paymentStateReason ? ` (${o.paymentStateReason})` : ""}
+                              {o.refundedTotal ? ` · refunded ${o.refundedTotal.toFixed(2)}` : ""}
+                            </p>
+                          ) : null}
+                          {o.dispute ? <p className="text-xs font-medium text-red-700">PayPal dispute: {o.dispute}</p> : null}
                           <p className="mt-1 text-navy-700">Confirmation email: {o.emailSent ? "sent" : "not sent"}</p>
                           {o.status === "pending" && o.paymentMethod === "paypal" ? (
                             <button

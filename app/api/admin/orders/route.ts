@@ -34,6 +34,10 @@ export async function GET() {
       emailSent: Boolean(o.emailSent),
       closed: o.closed?.kind ?? "",
       closedAt: o.closed?.at ?? "",
+      paymentState: o.paymentState ?? "",
+      paymentStateReason: o.paymentStateReason ?? "",
+      refundedTotal: o.refundedTotal ?? 0,
+      dispute: o.dispute ? `${o.dispute.status}${o.dispute.outcome ? ` (${o.dispute.outcome})` : ""}` : "",
     })),
   });
 }

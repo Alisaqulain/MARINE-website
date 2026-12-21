@@ -1,40 +1,26 @@
 import { getSiteOrigin } from "@/lib/auth-url";
+import { paypalConfigured, paypalEnvProblem, paypalMode, SANDBOX_HELP } from "@/lib/paypal-env";
+
+export { paypalConfigured, paypalEnvProblem, paypalMode };
 
 export function paypalBaseUrl() {
-  const mode = (process.env.PAYPAL_MODE ?? "sandbox").trim().toLowerCase();
-  return mode === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
+  return paypalMode() === "live" ? "https://api-m.paypal.com" : "https://api-m.sandbox.paypal.com";
 }
 
-export function paypalConfigured() {
-  return Boolean(process.env.PAYPAL_CLIENT_ID && process.env.PAYPAL_CLIENT_SECRET);
-}
-
-export function paypalMode() {
-  return (process.env.PAYPAL_MODE ?? "sandbox").trim().toLowerCase() === "live" ? "live" : "sandbox";
-}
-
-/** A local or development server must not charge real cards: live mode is refused outside production. */
-function assertPayPalModeAllowed() {
-  if (
-    paypalMode() === "live" &&
-    process.env.NODE_ENV !== "production" &&
-    process.env.PAYPAL_ALLOW_LIVE_OUTSIDE_PRODUCTION !== "1"
-  ) {
-    throw new Error("PayPal is in LIVE mode outside production. Use PAYPAL_MODE=sandbox with sandbox credentials for development.");
+function assertPayPalModeAllowed(origin?: string) {
+  const problem = paypalEnvProblem();
+  if (problem) throw new Error(problem);
+  // Second fence: even a production build must not take live payments from a localhost checkout.
+  if (paypalMode() === "live" && origin && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(origin)) {
+    throw new Error(`PayPal LIVE mode is blocked on localhost. ${SANDBOX_HELP}`);
   }
 }
 
 export async function pingPayPal() {
   const mode = paypalMode();
   const webhookSet = Boolean(process.env.PAYPAL_WEBHOOK_ID?.trim());
-  if (!paypalConfigured()) {
-    return {
-      ok: false,
-      mode,
-      webhookSet,
-      message: "Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET, then restart the server.",
-    };
-  }
+  const problem = paypalEnvProblem();
+  if (problem) return { ok: false, mode, webhookSet, message: problem };
   try {
     await paypalAccessToken();
     return {
@@ -72,7 +58,8 @@ export async function paypalAccessToken() {
   });
   const data = (await res.json()) as { access_token?: string; error_description?: string };
   if (!res.ok || !data.access_token) {
-    throw new Error(data.error_description ?? "Could not sign in to PayPal.");
+    const hint = paypalMode() === "sandbox" ? " (sandbox mode: make sure these are SANDBOX app credentials, not live ones)" : "";
+    throw new Error((data.error_description ?? "Could not sign in to PayPal.") + hint);
   }
   return data.access_token;
 }
@@ -90,16 +77,17 @@ export async function createPayPalCheckout(input: {
   origin: string;
   whatsapp?: boolean;
 }) {
-  assertPayPalModeAllowed();
-  const token = await paypalAccessToken();
   const origin = input.origin.replace(/\/$/, "") || getSiteOrigin();
+  assertPayPalModeAllowed(origin);
+  const token = await paypalAccessToken();
   const value = input.amount.toFixed(2);
   const country = input.country.trim().toUpperCase();
+  // state/postal arrive already validated and normalised by lib/address.ts; blank ones are omitted, never faked.
   const address = {
     address_line_1: input.address.slice(0, 300),
     admin_area_2: input.city.slice(0, 120),
-    admin_area_1: input.state.slice(0, 300),
-    postal_code: input.postal.slice(0, 60),
+    ...(input.state.trim() ? { admin_area_1: input.state.trim().slice(0, 300) } : {}),
+    ...(input.postal.trim() ? { postal_code: input.postal.trim().slice(0, 60) } : {}),
     country_code: country,
   };
   const returnUrl = `${origin}/checkout/paypal/return?order=${encodeURIComponent(input.orderId)}${
@@ -112,6 +100,8 @@ export async function createPayPalCheckout(input: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
       Prefer: "return=representation",
+      // Idempotency: a retried create for the same shop order returns the same PayPal order instead of a second one.
+      "PayPal-Request-Id": `create-${input.orderId}`,
     },
     body: JSON.stringify({
       intent: "CAPTURE",
@@ -163,7 +153,7 @@ export type PayPalCapture = {
   status?: string;
   purchase_units?: {
     custom_id?: string;
-    payments?: { captures?: { id?: string; status?: string; amount?: { value?: string; currency_code?: string } }[] };
+    payments?: { captures?: { id?: string; status?: string; status_details?: { reason?: string }; amount?: { value?: string; currency_code?: string } }[] };
   }[];
 };
 
@@ -175,6 +165,8 @@ export async function capturePayPalOrder(paypalOrderId: string) {
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
+      // Idempotency: PayPal replays the first capture result for repeated calls (reloads, webhook + browser race).
+      "PayPal-Request-Id": `capture-${paypalOrderId}`,
     },
   });
   const data = (await res.json()) as PayPalCapture & { message?: string; details?: { description?: string; issue?: string }[] };
@@ -189,6 +181,7 @@ export async function capturePayPalOrder(paypalOrderId: string) {
 }
 
 export async function getPayPalOrder(paypalOrderId: string) {
+  assertPayPalModeAllowed();
   const token = await paypalAccessToken();
   const res = await fetch(`${paypalBaseUrl()}/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`, {
     headers: { Authorization: `Bearer ${token}` },
@@ -205,6 +198,8 @@ export function captureMatches(orderAmount: number, captured: PayPalCapture) {
   const currency = capture?.amount?.currency_code;
   const status = capture?.status ?? captured.status;
   const paid = status === "COMPLETED";
+  // PENDING = PayPal holds the money for review / manual acceptance; it is NOT paid yet and must not be marked failed.
+  const pending = capture?.status === "PENDING";
   const amountOk = value === orderAmount.toFixed(2) && currency === "USD";
-  return { paid, amountOk, captureId: capture?.id ?? "", customId: unit?.custom_id ?? "" };
+  return { paid, pending, amountOk, captureId: capture?.id ?? "", customId: unit?.custom_id ?? "" };
 }

@@ -15,6 +15,10 @@ export async function reconcilePayPalOrder(order: OrderRecord): Promise<Reconcil
     let data = await getPayPalOrder(order.paypalOrderId);
     if (data.status === "APPROVED") data = await capturePayPalOrder(order.paypalOrderId);
     const check = captureMatches(order.amount, data);
+    if (check.pending) {
+      const reason = data.purchase_units?.[0]?.payments?.captures?.[0]?.status_details?.reason ?? "unknown reason";
+      return { status: "not_paid", detail: `PayPal is holding this payment (PENDING: ${reason}). Accept or review it in PayPal; the order is marked paid automatically when PayPal completes it.` };
+    }
     if (!check.paid) return { status: "not_paid", detail: `PayPal status: ${data.status ?? "unknown"} (no completed payment).` };
     if (!check.amountOk || (check.customId && check.customId !== order.id)) {
       return { status: "mismatch", detail: "PayPal shows a payment, but the amount or order reference does not match. Check it in PayPal." };

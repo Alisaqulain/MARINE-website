@@ -2,7 +2,8 @@ import { detectRegion } from "@/lib/geo";
 import { getSiteOrigin } from "@/lib/auth-url";
 import { NextResponse } from "next/server";
 import { estimatedDelivery, newOrderId, newToken, pricedItemsAsync, saveOrder } from "@/lib/orders";
-import { createPayPalCheckout, paypalConfigured } from "@/lib/paypal";
+import { createPayPalCheckout, paypalEnvProblem } from "@/lib/paypal";
+import { checkAddress, INDIA_PAYPAL_MESSAGE, paypalBlockedFor } from "@/lib/address";
 
 function requestOrigin(req: Request) {
   const host = (req.headers.get("x-forwarded-host") || req.headers.get("host") || "").split(",")[0].trim();
@@ -26,11 +27,9 @@ function checkoutFields(body: Record<string, unknown>) {
 }
 
 export async function POST(req: Request) {
-  if (!paypalConfigured()) {
-    return NextResponse.json(
-      { error: "PayPal is not configured. Set PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET on the server." },
-      { status: 503 }
-    );
+  const problem = paypalEnvProblem();
+  if (problem) {
+    return NextResponse.json({ error: problem }, { status: 503 });
   }
 
   const body = await req.json().catch(() => null);
@@ -47,9 +46,25 @@ export async function POST(req: Request) {
   }
 
   const customer = checkoutFields(body);
-  if (Object.values(customer).some((value) => !value)) {
+  const { state: _state, postal: _postal, ...always } = customer;
+  if (Object.values(always).some((value) => !value)) {
     return NextResponse.json({ error: "Please complete all checkout fields." }, { status: 400 });
   }
+  // India-registered PayPal account: domestic India payments are not supported, so never start one.
+  if (paypalBlockedFor(customer.country)) {
+    return NextResponse.json({ error: INDIA_PAYPAL_MESSAGE, code: "INDIA_NOT_SUPPORTED" }, { status: 422 });
+  }
+  // Country-specific region / postal code: PayPal rejects invalid shipping addresses.
+  const addr = checkAddress(customer);
+  if (!addr.ok) {
+    return NextResponse.json(
+      { error: Object.values(addr.errors).join(" "), fields: addr.errors, code: "ADDRESS_INVALID" },
+      { status: 400 }
+    );
+  }
+  customer.country = addr.country;
+  customer.state = addr.state;
+  customer.postal = addr.postal;
 
   const order = saveOrder({
     id: await newOrderId(),
@@ -79,7 +94,7 @@ export async function POST(req: Request) {
       name: order.name,
       address: order.address,
       city: order.city,
-      state: order.state?.trim() || order.city,
+      state: order.state?.trim() ?? "",
       postal: order.postal,
       country: order.country,
       origin: requestOrigin(req),

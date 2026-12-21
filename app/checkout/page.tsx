@@ -2,6 +2,7 @@
 
 import { formatPrice, showsFreeShipping } from "@/lib/products";
 import { countries } from "@/lib/countries";
+import { addressRule, checkAddress, INDIA_PAYPAL_MESSAGE, paypalBlockedFor } from "@/lib/address";
 import { useCart } from "@/lib/cart-context";
 import Link from "next/link";
 import { WholesaleNavLink } from "@/components/WholesaleNavLink";
@@ -21,6 +22,10 @@ function CheckoutForm() {
   const [error, setError] = useState("");
   const [whatsapp, setWhatsapp] = useState(true);
   const [reminders, setReminders] = useState(false);
+  const [country, setCountry] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<"country" | "state" | "postal", string>>>({});
+  const rule = addressRule(country);
+  const indiaBlocked = paypalBlockedFor(country);
 
   if (items.length === 0) {
     return (
@@ -37,8 +42,23 @@ function CheckoutForm() {
     e.preventDefault();
     trackEvent("begin_checkout", { qty: lines.reduce((n, l) => n + l.qty, 0) });
     setError("");
-    setBusy(true);
     const form = new FormData(e.currentTarget);
+    if (paypalBlockedFor(String(form.get("country") ?? ""))) {
+      setError(INDIA_PAYPAL_MESSAGE);
+      return;
+    }
+    const addr = checkAddress({
+      country: String(form.get("country") ?? ""),
+      state: String(form.get("state") ?? ""),
+      postal: String(form.get("postal") ?? ""),
+    });
+    if (!addr.ok) {
+      setFieldErrors(addr.errors);
+      setError("Please check the highlighted address fields.");
+      return;
+    }
+    setFieldErrors({});
+    setBusy(true);
     const customer = {
       lines,
       name: form.get("name"),
@@ -46,8 +66,8 @@ function CheckoutForm() {
       phone: form.get("phone"),
       address: form.get("address"),
       city: form.get("city"),
-      state: form.get("state"),
-      postal: form.get("postal"),
+      state: addr.state,
+      postal: addr.postal,
       country: form.get("country"),
       whatsapp,
       reminders,
@@ -66,7 +86,10 @@ function CheckoutForm() {
         body: JSON.stringify(customer),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Could not start PayPal.");
+      if (!res.ok) {
+        if (data.fields) setFieldErrors(data.fields);
+        throw new Error(data.error ?? "Could not start PayPal.");
+      }
       try {
         // Tells the PayPal return page whether to clear the bag or only the buy-now item.
         sessionStorage.setItem("marina-muse-checkout-mode", buyNow ? "buy-now" : "cart");
@@ -96,12 +119,19 @@ function CheckoutForm() {
         <input className="input" name="phone" type="tel" required placeholder="Phone / WhatsApp" />
         <input className="input" name="address" required placeholder="Street address" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <input className="input" name="city" required placeholder="City" />
-          <input className="input" name="state" required placeholder="State / region" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <input className="input" name="postal" required placeholder="Postal code" />
-          <select className="input" name="country" required defaultValue="">
+          <input className="input" name="city" required placeholder="City" autoComplete="address-level2" />
+          <select
+            className="input"
+            name="country"
+            required
+            value={country}
+            autoComplete="country"
+            onChange={(e) => {
+              setCountry(e.target.value);
+              setFieldErrors({});
+            }}
+            aria-invalid={Boolean(fieldErrors.country)}
+          >
             <option value="" disabled>
               Country
             </option>
@@ -112,6 +142,61 @@ function CheckoutForm() {
             ))}
           </select>
         </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            {rule.subdivisions ? (
+              <select
+                key={`state-${country}`}
+                className="input"
+                name="state"
+                required
+                defaultValue=""
+                autoComplete="address-level1"
+                aria-label={rule.regionLabel}
+                aria-invalid={Boolean(fieldErrors.state)}
+              >
+                <option value="" disabled>
+                  {rule.regionLabel}
+                </option>
+                {rule.subdivisions.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                key={`state-${country}`}
+                className="input"
+                name="state"
+                placeholder={rule.regionLabel}
+                aria-label={rule.regionLabel}
+                autoComplete="address-level1"
+                aria-invalid={Boolean(fieldErrors.state)}
+              />
+            )}
+            {fieldErrors.state ? <p className="mt-1 text-xs text-red-700">{fieldErrors.state}</p> : null}
+          </div>
+          {rule.postalHidden ? null : (
+            <div>
+              <input
+                className="input"
+                name="postal"
+                required={rule.postalRequired}
+                placeholder={`${rule.postalLabel}${rule.postalExample ? ` (e.g. ${rule.postalExample})` : ""}`}
+                aria-label={rule.postalLabel}
+                autoComplete="postal-code"
+                aria-invalid={Boolean(fieldErrors.postal)}
+              />
+              {fieldErrors.postal ? <p className="mt-1 text-xs text-red-700">{fieldErrors.postal}</p> : null}
+            </div>
+          )}
+        </div>
+        {indiaBlocked ? (
+          <p className="rounded-lg border border-[#C9A84C] bg-cream-100 p-3 text-sm text-navy-800" role="status">
+            {INDIA_PAYPAL_MESSAGE}
+          </p>
+        ) : null}
         <label className="flex items-start gap-2 text-sm text-navy-700">
           <input
             type="checkbox"
@@ -131,10 +216,13 @@ function CheckoutForm() {
             <input type="radio" name="pay-method" checked readOnly />
             PayPal secure checkout
           </label>
+          <p className="text-xs text-navy-500">
+            No PayPal account? Choose &ldquo;Pay with Debit or Credit Card&rdquo; on the PayPal page where it&apos;s offered (Visa, Mastercard and other cards; availability is decided by PayPal for your country).
+          </p>
         </fieldset>
         {cancelled ? <p className="text-sm text-navy-700">PayPal checkout was cancelled. You can try again.</p> : null}
         {error ? <p className="text-sm text-red-700">{error}</p> : null}
-        <button className="btn-gold w-full" type="submit" disabled={busy}>
+        <button className="btn-gold w-full" type="submit" disabled={busy || indiaBlocked}>
           {busy ? "Connecting to PayPal…" : `Pay ${formatPrice(subtotal)} with PayPal`}
         </button>
         <p className="text-center text-xs text-navy-500">
