@@ -31,6 +31,7 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
         return onChange(src);
       }
       const end = Math.min(endAt ?? startAt + MAX_CLIP, duration);
+      setTrimSpeed(value ? parseVideo(value).speed : 1);
       setTrim({ src, duration, start: startAt, end });
     };
     probe.onerror = () => onChange(src);
@@ -74,6 +75,24 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
     }} />
   );
   const current = value ? parseVideo(value) : null;
+  const [trimSpeed, setTrimSpeed] = useState(1);
+  const speedPicker = (active: number, pick: (speed: number) => void) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="text-xs font-semibold text-navy-700">Video speed</span>
+      {VIDEO_SPEEDS.map((speed) => (
+        <button
+          key={speed}
+          type="button"
+          onClick={() => pick(speed)}
+          className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+            active === speed ? "border-[#031D38] bg-[#031D38] text-white" : "border-[#ddd] text-navy-700"
+          }`}
+        >
+          {speed === 1 ? "Normal (1×)" : `${speed}×`}
+        </button>
+      ))}
+    </div>
+  );
   const len = trim ? trim.end - trim.start : 0;
 
   return (
@@ -89,7 +108,7 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
             <Scissors className="mt-0.5 h-4 w-4 shrink-0" />
             Looks like this video is too long. Trim it to be {MIN_CLIP} to {MAX_CLIP} seconds long.
           </p>
-          <ProductVideo key={`${trim.start}-${trim.end}`} url={videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), current?.speed ?? 1)} className="max-h-64 w-full rounded-lg bg-black" />
+          <ProductVideo key={`${trim.start}-${trim.end}-${trimSpeed}`} url={videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), trimSpeed)} className="max-h-64 w-full rounded-lg bg-black" />
           <label className="block text-xs text-navy-700">
             Start: {trim.start.toFixed(1)} s
             <input
@@ -123,9 +142,10 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
           <p className="text-xs text-navy-600">
             Clip length: <b>{len.toFixed(1)} s</b> of {trim.duration.toFixed(1)} s
           </p>
+          {speedPicker(trimSpeed, setTrimSpeed)}
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-gold" onClick={() => (onChange(videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), current?.speed ?? 1)), setTrim(null))}>
-              Save trim
+            <button type="button" className="btn-gold" onClick={() => (onChange(videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), trimSpeed)), setTrim(null))}>
+              Save video
             </button>
             <button type="button" className="rounded-full border px-4 py-1.5 text-sm" onClick={() => setTrim(null)}>
               Cancel
@@ -140,23 +160,7 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
               Trimmed: {current.start.toFixed(1)} s – {current.end.toFixed(1)} s
             </p>
           ) : null}
-          {current ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-semibold text-navy-700">Speed</span>
-              {VIDEO_SPEEDS.map((speed) => (
-                <button
-                  key={speed}
-                  type="button"
-                  onClick={() => onChange(videoWithSpeed(value, speed))}
-                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                    current.speed === speed ? "border-[#031D38] bg-[#031D38] text-white" : "border-[#ddd] text-navy-700"
-                  }`}
-                >
-                  {speed === 1 ? "Normal" : `${speed}×`}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          {current ? speedPicker(current.speed, (speed) => onChange(videoWithSpeed(value, speed))) : null}
           <div className="flex flex-wrap gap-2">
             {current ? (
               <button
