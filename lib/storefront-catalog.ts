@@ -183,6 +183,26 @@ async function buildStorefrontProducts(channel?: "retail" | "wholesale"): Promis
     });
 }
 
+/**
+ * True only when the database answers and the slug is not a live listing (unknown, deleted or deactivated).
+ * A database error returns false, so a real product is never served as a 404 during an outage.
+ */
+export async function productDefinitelyMissing(slug: string): Promise<boolean> {
+  try {
+    return !(await getStorefrontProductStrict(slug));
+  } catch {
+    return false;
+  }
+}
+
+async function getStorefrontProductStrict(slug: string): Promise<boolean> {
+  const staticOne = products.find((p) => p.slug === slug);
+  const db = await getDb();
+  const doc = await db.collection<AdminProduct>("products").findOne({ slug, active: { $ne: false } }, { projection: { _id: 1 } });
+  if (doc) return true;
+  return Boolean(staticOne) && !(await loadDeactivatedSlugs()).has(slug);
+}
+
 export async function getStorefrontProduct(slug: string): Promise<Product | null> {
   const staticOne = products.find((p) => p.slug === slug);
   let product: Product | null = staticOne ?? null;

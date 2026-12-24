@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getStorefrontProduct } from "@/lib/storefront-catalog";
+import { notFound } from "next/navigation";
+import { getStorefrontProduct, productDefinitelyMissing } from "@/lib/storefront-catalog";
 
 type Props = { params: Promise<{ slug: string }>; children: React.ReactNode };
 
@@ -52,6 +53,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default function ProductLayout({ children }: Props) {
+// Deleted or unknown products answer a real 404 (not a 200 "not found" page, which Google reports as a soft 404).
+export default async function ProductLayout({ children, params }: Props) {
+  const { slug } = await params;
+  if (await productDefinitelyMissing(slug)) notFound();
   return children;
 }
