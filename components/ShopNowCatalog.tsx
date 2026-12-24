@@ -3,7 +3,7 @@
 import { CatalogCard } from "@/components/CatalogCard";
 import { getProductCategory } from "@/lib/catalog";
 import { productInCategory } from "@/lib/product-display";
-import { findNamedCategory, type NamedCategory } from "@/lib/category-label";
+import { categorySubtreeSlugs, findNamedCategory, type NamedCategory } from "@/lib/category-label";
 import { findShopNowLabel, shopNowSubtree, shopNowTree } from "@/lib/shop-now-data";
 import { products as staticProducts, saleInfo, stockFor, type Product } from "@/lib/products";
 import { useRegion } from "@/lib/region-context";
@@ -104,14 +104,16 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
     const shownPrice = (p: Product) => priceFor(p, !retail);
     let next = [...catalogProducts];
     if (sub) {
-      const slugs = shopNowSubtree(sub);
+      const slugs = [...new Set([...shopNowSubtree(sub), ...categorySubtreeSlugs(categoryTree, sub)])];
       next = next.filter(
         (p) =>
           (p.subcategory && slugs.includes(p.subcategory)) ||
           slugs.some((slug) => productInCategory(p, slug))
       );
     } else if (parent) {
-      next = next.filter((p) => productInCategory(p, parent) || getProductCategory(p) === parent);
+      // The parent and every live sub-category under it, so admin-added categories filter too.
+      const slugs = categorySubtreeSlugs(categoryTree, parent);
+      next = next.filter((p) => getProductCategory(p) === parent || slugs.some((slug) => productInCategory(p, slug)));
     }
 
     const q = query.trim().toLowerCase();
@@ -149,7 +151,7 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
     else if (sort === "mix" && mixSeed) next = mixed(next, mixSeed);
     else next.sort(byNewest);
     return next;
-  }, [parent, sub, sort, query, catalogProducts, retail, priceFor, mixSeed]);
+  }, [parent, sub, sort, query, catalogProducts, retail, priceFor, mixSeed, categoryTree]);
 
   const filtered = Boolean(sub || parent);
   const activeSlug = sub || parent;
@@ -217,7 +219,7 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
                 type="button"
                 onClick={() => pickChild(parent!, child.slug)}
                 className={`min-w-[4rem] shrink-0 rounded-full px-4 py-1.5 text-center text-[12px] ${
-                  sub === child.slug || (sub && shopNowSubtree(child.slug).includes(sub))
+                  sub === child.slug || (sub && categorySubtreeSlugs(categoryTree, child.slug).includes(sub))
                     ? "bg-[#C9A84C]/20 font-semibold text-[#7a5c12]"
                     : "bg-[#f4f1ea] text-[#444]"
                 }`}
@@ -276,7 +278,7 @@ export function ShopNowCatalog({ retail = false }: { retail?: boolean }) {
                     <div className="bg-white pb-1 md:bg-[#fcfcfc]">
                       {(c.children ?? []).map((child) => {
                         const types = child.children ?? [];
-                        const childOpen = types.length > 0 && shopNowSubtree(child.slug).includes(sub ?? "");
+                        const childOpen = types.length > 0 && categorySubtreeSlugs(categoryTree, child.slug).includes(sub ?? "");
                         return (
                           <div key={child.slug}>
                             <button

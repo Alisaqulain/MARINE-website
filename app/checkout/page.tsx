@@ -9,6 +9,7 @@ import { WholesaleNavLink } from "@/components/WholesaleNavLink";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { trackEvent } from "@/lib/ai/track-client";
+import { PayPalInlineCheckout } from "@/components/PayPalInlineCheckout";
 
 function CheckoutForm() {
   const cart = useCart();
@@ -23,6 +24,10 @@ function CheckoutForm() {
   const [whatsapp, setWhatsapp] = useState(true);
   const [reminders, setReminders] = useState(false);
   const [country, setCountry] = useState("");
+  // Checked details waiting for on-site payment; null while the form is being filled or edited.
+  const [ready, setReady] = useState<Record<string, unknown> | null>(null);
+  // PayPal JS SDK could not load: fall back to the PayPal page redirect.
+  const [redirectOnly, setRedirectOnly] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<"country" | "state" | "postal", string>>>({});
   const rule = addressRule(country);
   const indiaBlocked = paypalBlockedFor(country);
@@ -58,7 +63,6 @@ function CheckoutForm() {
       return;
     }
     setFieldErrors({});
-    setBusy(true);
     const customer = {
       lines,
       name: form.get("name"),
@@ -79,6 +83,15 @@ function CheckoutForm() {
         }
       })(),
     };
+    if (!redirectOnly) {
+      setReady(customer);
+      return;
+    }
+    await redirectToPayPal(customer);
+  }
+
+  async function redirectToPayPal(customer: Record<string, unknown>) {
+    setBusy(true);
     try {
       const res = await fetch("/api/paypal/order", {
         method: "POST",
@@ -106,7 +119,7 @@ function CheckoutForm() {
 
   return (
     <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 py-8 lg:grid-cols-2 lg:py-10">
-      <form className="space-y-4" onSubmit={pay}>
+      <form className="space-y-4" onSubmit={pay} onChange={() => ready && setReady(null)}>
         <h1 className="font-serif text-3xl leading-none md:text-4xl">Secure checkout</h1>
         <p className="text-sm text-navy-600">
           Pay through secure checkout. Your order is confirmed only after our server verifies the payment.{" "}
@@ -214,17 +227,30 @@ function CheckoutForm() {
           <legend className="mb-1 text-navy-700">Payment method</legend>
           <label className="flex items-center gap-2">
             <input type="radio" name="pay-method" checked readOnly />
-            PayPal secure checkout
+            PayPal or debit / credit card
           </label>
           <p className="text-xs text-navy-500">
-            No PayPal account? Choose &ldquo;Pay with Debit or Credit Card&rdquo; on the PayPal page where it&apos;s offered (Visa, Mastercard and other cards; availability is decided by PayPal for your country).
+            No PayPal account? Pay by debit or credit card right here on this page (Visa, Mastercard and other cards; availability is decided by PayPal for your country).
           </p>
         </fieldset>
         {cancelled ? <p className="text-sm text-navy-700">PayPal checkout was cancelled. You can try again.</p> : null}
         {error ? <p className="text-sm text-red-700">{error}</p> : null}
-        <button className="btn-gold w-full" type="submit" disabled={busy || indiaBlocked}>
-          {busy ? "Connecting to PayPal…" : `Pay ${formatPrice(subtotal)} with PayPal`}
-        </button>
+        {ready && !redirectOnly ? (
+          <PayPalInlineCheckout
+            customer={ready}
+            buyNow={buyNow}
+            whatsapp={whatsapp}
+            onError={setError}
+            onUnavailable={() => {
+              setRedirectOnly(true);
+              void redirectToPayPal(ready);
+            }}
+          />
+        ) : (
+          <button className="btn-gold w-full" type="submit" disabled={busy || indiaBlocked}>
+            {busy ? "Connecting to PayPal…" : redirectOnly ? `Pay ${formatPrice(subtotal)} with PayPal` : `Continue to payment · ${formatPrice(subtotal)}`}
+          </button>
+        )}
         <p className="text-center text-xs text-navy-500">
           SSL protection · Payment securely processed by PayPal
         </p>

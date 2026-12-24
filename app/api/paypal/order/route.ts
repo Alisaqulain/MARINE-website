@@ -99,10 +99,11 @@ export async function POST(req: Request) {
       country: order.country,
       origin: requestOrigin(req),
       whatsapp: body.whatsapp === true,
+      inline: body.inline === true,
     });
     order.paypalOrderId = paypal.paypalOrderId;
     saveOrder(order);
-    return NextResponse.json({ orderId: order.id, approveUrl: paypal.approveUrl });
+    return NextResponse.json({ orderId: order.id, approveUrl: paypal.approveUrl, paypalOrderId: paypal.paypalOrderId });
   } catch (error) {
     order.status = "failed";
     saveOrder(order);

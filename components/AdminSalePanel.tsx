@@ -336,8 +336,8 @@ export function AdminSalePanel({ channel }: { channel: "retail" | "wholesale" })
         onSubmit={(e) => {
           e.preventDefault();
           setError("");
-          if (!/^[A-Za-z0-9]+$/.test(form.name.trim())) {
-            setError("Sale name can use only letters and numbers.");
+          if (!form.name.trim()) {
+            setError("Enter a sale name.");
             return;
           }
           setStep("listings");

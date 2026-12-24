@@ -3,7 +3,7 @@
 import { Scissors, Trash2, Video } from "lucide-react";
 import { useState } from "react";
 import { ProductVideo } from "@/components/ProductVideo";
-import { MAX_CLIP, MIN_CLIP, parseVideo, videoWithTrim } from "@/lib/video-trim";
+import { MAX_CLIP, MIN_CLIP, VIDEO_SPEEDS, parseVideo, videoWithSpeed, videoWithTrim } from "@/lib/video-trim";
 
 const MAX_MB = 100;
 const ACCEPT = "video/mp4,video/webm,video/quicktime,.mov,.m4v";
@@ -89,7 +89,7 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
             <Scissors className="mt-0.5 h-4 w-4 shrink-0" />
             Looks like this video is too long. Trim it to be {MIN_CLIP} to {MAX_CLIP} seconds long.
           </p>
-          <ProductVideo key={`${trim.start}-${trim.end}`} url={videoWithTrim(trim.src, trim.start, trim.end)} className="max-h-64 w-full rounded-lg bg-black" />
+          <ProductVideo key={`${trim.start}-${trim.end}`} url={videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), current?.speed ?? 1)} className="max-h-64 w-full rounded-lg bg-black" />
           <label className="block text-xs text-navy-700">
             Start: {trim.start.toFixed(1)} s
             <input
@@ -124,7 +124,7 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
             Clip length: <b>{len.toFixed(1)} s</b> of {trim.duration.toFixed(1)} s
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-gold" onClick={() => (onChange(videoWithTrim(trim.src, trim.start, trim.end)), setTrim(null))}>
+            <button type="button" className="btn-gold" onClick={() => (onChange(videoWithSpeed(videoWithTrim(trim.src, trim.start, trim.end), current?.speed ?? 1)), setTrim(null))}>
               Save trim
             </button>
             <button type="button" className="rounded-full border px-4 py-1.5 text-sm" onClick={() => setTrim(null)}>
@@ -139,6 +139,23 @@ export function AdminProductVideoField({ value, onChange }: { value: string; onC
             <p className="text-xs text-navy-600">
               Trimmed: {current.start.toFixed(1)} s – {current.end.toFixed(1)} s
             </p>
+          ) : null}
+          {current ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-navy-700">Speed</span>
+              {VIDEO_SPEEDS.map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  onClick={() => onChange(videoWithSpeed(value, speed))}
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                    current.speed === speed ? "border-[#031D38] bg-[#031D38] text-white" : "border-[#ddd] text-navy-700"
+                  }`}
+                >
+                  {speed === 1 ? "Normal" : `${speed}×`}
+                </button>
+              ))}
+            </div>
           ) : null}
           <div className="flex flex-wrap gap-2">
             {current ? (

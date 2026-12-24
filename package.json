@@ -17,7 +17,8 @@
     "check:phase2": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-phase2.ts",
     "docs:env": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/gen-env-docs.ts",
     "check:routes": "node scripts/check-routes.mjs",
-    "check:paypal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-paypal.ts"
+    "check:paypal": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-paypal.ts",
+    "indexnow": "node scripts/indexnow-submit.mjs"
   },
   "dependencies": {
     "autoprefixer": "^10.4.21",

@@ -76,6 +76,8 @@ export async function createPayPalCheckout(input: {
   country: string;
   origin: string;
   whatsapp?: boolean;
+  /** On-site checkout (JS SDK buttons / card fields): no redirect URLs, the SDK picks the payment source. */
+  inline?: boolean;
 }) {
   const origin = input.origin.replace(/\/$/, "") || getSiteOrigin();
   assertPayPalModeAllowed(origin);
@@ -101,7 +103,7 @@ export async function createPayPalCheckout(input: {
       "Content-Type": "application/json",
       Prefer: "return=representation",
       // Idempotency: a retried create for the same shop order returns the same PayPal order instead of a second one.
-      "PayPal-Request-Id": `create-${input.orderId}`,
+      "PayPal-Request-Id": `create-${input.inline ? "inline-" : ""}${input.orderId}`,
     },
     body: JSON.stringify({
       intent: "CAPTURE",
@@ -116,6 +118,15 @@ export async function createPayPalCheckout(input: {
           },
         },
       ],
+      ...(input.inline
+        ? {
+            application_context: {
+              brand_name: "Marina Muse International",
+              shipping_preference: "SET_PROVIDED_ADDRESS",
+              user_action: "PAY_NOW",
+            },
+          }
+        : {
       payment_source: {
         paypal: {
           email_address: input.email,
@@ -133,6 +144,7 @@ export async function createPayPalCheckout(input: {
           },
         },
       },
+          }),
     }),
   });
   const data = (await res.json()) as {
@@ -144,6 +156,7 @@ export async function createPayPalCheckout(input: {
   if (!res.ok || !data.id) {
     throw new Error(data.details?.[0]?.description ?? data.message ?? "Could not start PayPal checkout.");
   }
+  if (input.inline) return { paypalOrderId: data.id, approveUrl: "" };
   const approve = data.links?.find((link) => link.rel === "payer-action" || link.rel === "approve");
   if (!approve?.href) throw new Error("PayPal did not return a checkout link.");
   return { paypalOrderId: data.id, approveUrl: approve.href };

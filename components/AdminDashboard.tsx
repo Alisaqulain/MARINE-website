@@ -1,5 +1,6 @@
 "use client";
 
+import { categorySubtreeSlugs } from "@/lib/category-label";
 import { BrandLogo } from "@/components/Logo";
 import {
   ExternalLink,
@@ -173,6 +174,7 @@ export function AdminDashboard() {
   const [productSearchInput, setProductSearchInput] = useState("");
   const [productSort, setProductSort] = useState<AdminProductSort>("newest");
   const [productFilter, setProductFilter] = useState<AdminProductFilter>("all");
+  const [productCategory, setProductCategory] = useState("");
   const [productCatalogTotal, setProductCatalogTotal] = useState(0);
   const emptyProductForm = () => ({
     name: "",
@@ -216,6 +218,13 @@ export function AdminDashboard() {
   const [categoryQuery, setCategoryQuery] = useState("");
   const [categoryTree, setCategoryTree] = useState<CategoryTreeNode[] | null>(null);
   const allCategories = useMemo(() => listingCategoriesFromTree(categoryTree), [categoryTree]);
+  const productCategoryParam = useMemo(
+    () =>
+      productCategory
+        ? `&category=${encodeURIComponent(categorySubtreeSlugs(categoryTree ?? undefined, productCategory).join(","))}`
+        : "",
+    [categoryTree, productCategory]
+  );
   const recentCategories = useMemo(() => newlyAddedCategories(categoryTree), [categoryTree]);
   const [editing, setEditing] = useState<{ mongoId: string | null; slug: string } | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -274,7 +283,7 @@ export function AdminDashboard() {
       fetch("/api/testimonials").then((x) => x.json()),
       fetch(`/api/admin/customers?segment=${segment}`).then((x) => x.json()),
       fetch(
-        `/api/admin/products?channel=${channel}&page=1&pageSize=${productLimit}&sort=${productSort}&filter=${productFilter}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`
+        `/api/admin/products?channel=${channel}&page=1&pageSize=${productLimit}&sort=${productSort}&filter=${productFilter}${productCategoryParam}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`
       ).then((x) => x.json()),
     ]);
     setQuotes(q.items ?? []);
@@ -288,7 +297,7 @@ export function AdminDashboard() {
       p.pagination ?? { total: p.items?.length ?? 0, totalPages: 1, pageSize: productLimit }
     );
     if (typeof p.counts?.total === "number") setProductCatalogTotal(p.counts.total);
-  }, [panel, productLimit, productSearch, productSort, productFilter]);
+  }, [panel, productLimit, productSearch, productSort, productFilter, productCategoryParam]);
 
   useEffect(() => {
     void load();
@@ -310,7 +319,7 @@ export function AdminDashboard() {
 
   useEffect(() => {
     setProductLimit(PRODUCT_STEP);
-  }, [panel, productSearch, productSort, productFilter]);
+  }, [panel, productSearch, productSort, productFilter, productCategory]);
 
   useEffect(() => {
     // The live tree, so renames, deletions and new categories from Admin → Categories show here too.
@@ -811,10 +820,70 @@ export function AdminDashboard() {
                       <option value="hidden">Deactivated</option>
                     </select>
                   </label>
+                  <label className="col-span-2 flex min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-navy-600 sm:col-span-1 sm:flex-row sm:items-center sm:gap-2">
+                    Category
+                    <select
+                      className="input min-h-9 max-w-full py-1.5 text-sm font-normal normal-case tracking-normal sm:max-w-[18rem]"
+                      value={productCategory}
+                      onChange={(e) => setProductCategory(e.target.value)}
+                    >
+                      <option value="">All categories</option>
+                      {allCategories.map((category) => (
+                        <option key={category.slug} value={category.slug}>
+                          {category.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
+                {categoryTree?.length ? (
+                  <div className="border-b bg-[#fcfbf8]">
+                    <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
+                      {[{ slug: "", name: "All", children: [] as CategoryTreeNode[] }, ...categoryTree].map((c) => {
+                        const branch = c.slug ? categorySubtreeSlugs(categoryTree, c.slug) : [];
+                        const active = c.slug ? branch.includes(productCategory) : !productCategory;
+                        return (
+                          <button
+                            key={c.slug || "all"}
+                            type="button"
+                            onClick={() => setProductCategory(c.slug)}
+                            className={`min-w-[4.5rem] shrink-0 rounded-full border px-4 py-1.5 text-center text-[13px] ${
+                              active ? "border-[#031D38] bg-[#031D38] text-white" : "border-[#ddd] bg-white text-[#222]"
+                            }`}
+                          >
+                            {c.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {(() => {
+                      const top = categoryTree.find((c) => categorySubtreeSlugs(categoryTree, c.slug).includes(productCategory));
+                      const kids = top?.children ?? [];
+                      if (!top || !kids.length) return null;
+                      return (
+                        <div className="no-scrollbar flex gap-2 overflow-x-auto border-t border-[#eee] bg-white px-4 py-2.5">
+                          {kids.map((child) => (
+                            <button
+                              key={child.slug}
+                              type="button"
+                              onClick={() => setProductCategory(productCategory === child.slug ? top.slug : child.slug)}
+                              className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] ${
+                                categorySubtreeSlugs(categoryTree, child.slug).includes(productCategory)
+                                  ? "bg-[#C9A84C]/20 font-semibold text-[#7a5c12]"
+                                  : "bg-[#f4f1ea] text-[#444]"
+                              }`}
+                            >
+                              {child.name}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </div>
+                ) : null}
                 <AdminProductExport
                   selectedIds={productPick.selected}
-                  allUrl={`/api/admin/products?channel=${panel === "wholesale" ? "wholesale" : "retail"}&page=1&pageSize=1000&sort=${productSort}&filter=${productFilter}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`}
+                  allUrl={`/api/admin/products?channel=${panel === "wholesale" ? "wholesale" : "retail"}&page=1&pageSize=1000&sort=${productSort}&filter=${productFilter}${productCategoryParam}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`}
                 />
                 <AdminProductList
                   products={products}

@@ -128,7 +128,10 @@ export function invalidateStorefrontCache() {
 export function invalidatesCatalog<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
   return async (...args: A) => {
     const res = await handler(...args);
-    if (res.ok) invalidateStorefrontCache();
+    if (res.ok) {
+      invalidateStorefrontCache();
+      void import("@/lib/indexnow").then(({ scheduleIndexNow }) => scheduleIndexNow()).catch(() => undefined);
+    }
     return res;
   };
 }

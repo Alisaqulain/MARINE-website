@@ -126,6 +126,15 @@ export async function GET(req: Request) {
       return hay.includes(q);
     });
   }
+  // category=a,b,c: the picked category plus its sub-categories (the client sends the subtree).
+  const categorySlugs = (searchParams.get("category") ?? "")
+    .split(",")
+    .map((slug) => slug.trim())
+    .filter(Boolean);
+  if (categorySlugs.length) {
+    const wanted = new Set(categorySlugs);
+    items = items.filter((p) => (p.categories ?? []).some((slug) => wanted.has(slug)));
+  }
   items = sortAdminProducts(items, sort);
 
   const page = Math.max(1, Number(searchParams.get("page") ?? 1));

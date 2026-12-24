@@ -23,7 +23,8 @@ export function saleInChannel(sale: ShopSale, channel: "retail" | "wholesale") {
 }
 
 export function saleNameOk(name: string) {
-  return /^[A-Za-z0-9]+$/.test(name.trim());
+  const n = name.trim();
+  return n.length > 0 && n.length <= 120;
 }
 
 export function saleDurationDays(startsAt: string, endsAt: string) {

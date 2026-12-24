@@ -41,7 +41,7 @@ async function handlePOST(req: Request) {
   const channel = body.channel === "wholesale" ? "wholesale" : "retail";
 
   if (!saleNameOk(name)) {
-    return NextResponse.json({ error: "Sale name can use only letters and numbers." }, { status: 400 });
+    return NextResponse.json({ error: "Enter a sale name (up to 120 characters)." }, { status: 400 });
   }
   if (!Number.isFinite(percent) || percent <= 0 || percent >= 100) {
     return NextResponse.json({ error: "Enter a discount between 1 and 99 percent." }, { status: 400 });
