@@ -159,7 +159,8 @@ export function PayPalInlineCheckout({
   }, []);
 
   return (
-    <div className="space-y-4">
+    // isolate + z-0: PayPal's button and card iframes carry their own z-index; keep them under the sticky menu bar.
+    <div className="relative isolate z-0 space-y-4">
       {loading ? <p className="text-center text-sm text-navy-600">Loading secure payment…</p> : null}
       <div ref={buttonsRef} />
       <div className={cardsOk ? "space-y-2 rounded-xl border border-cream-300 p-4" : "hidden"}>

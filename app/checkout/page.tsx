@@ -7,7 +7,8 @@ import { useCart } from "@/lib/cart-context";
 import Link from "next/link";
 import { WholesaleNavLink } from "@/components/WholesaleNavLink";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { loadAddresses, removeAddress, saveAddress, type SavedAddress } from "@/lib/saved-addresses";
 import { trackEvent } from "@/lib/ai/track-client";
 import { PayPalInlineCheckout } from "@/components/PayPalInlineCheckout";
 
@@ -31,6 +32,36 @@ function CheckoutForm() {
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<"country" | "state" | "postal", string>>>({});
   const rule = addressRule(country);
   const indiaBlocked = paypalBlockedFor(country);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
+  const [pickedId, setPickedId] = useState("");
+  // The state field is re-created when the country changes, so it is filled after that render.
+  const [pendingState, setPendingState] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAddresses(loadAddresses());
+  }, []);
+
+  useEffect(() => {
+    if (pendingState == null || !formRef.current) return;
+    const el = formRef.current.elements.namedItem("state") as HTMLInputElement | HTMLSelectElement | null;
+    if (el) el.value = pendingState;
+    setPendingState(null);
+  }, [pendingState, country]);
+
+  function applyAddress(a: SavedAddress) {
+    const form = formRef.current;
+    if (!form) return;
+    for (const key of ["name", "email", "phone", "address", "city", "postal"] as const) {
+      const el = form.elements.namedItem(key) as HTMLInputElement | null;
+      if (el) el.value = a[key] ?? "";
+    }
+    setPickedId(a.id);
+    setFieldErrors({});
+    setReady(null);
+    setCountry(a.country);
+    setPendingState(a.state ?? "");
+  }
 
   if (items.length === 0) {
     return (
@@ -63,6 +94,18 @@ function CheckoutForm() {
       return;
     }
     setFieldErrors({});
+    setAddresses(
+      saveAddress({
+        name: String(form.get("name") ?? ""),
+        email: String(form.get("email") ?? ""),
+        phone: String(form.get("phone") ?? ""),
+        address: String(form.get("address") ?? ""),
+        city: String(form.get("city") ?? ""),
+        state: addr.state,
+        postal: addr.postal,
+        country: String(form.get("country") ?? ""),
+      })
+    );
     const customer = {
       lines,
       name: form.get("name"),
@@ -119,7 +162,7 @@ function CheckoutForm() {
 
   return (
     <div className="mx-auto grid max-w-7xl items-start gap-10 px-4 py-8 lg:grid-cols-2 lg:py-10">
-      <form className="space-y-4" onSubmit={pay} onChange={() => ready && setReady(null)}>
+      <form ref={formRef} className="space-y-4" onSubmit={pay} onChange={() => ready && setReady(null)}>
         <h1 className="font-serif text-3xl leading-none md:text-4xl">Secure checkout</h1>
         <p className="text-sm text-navy-600">
           Pay through secure checkout. Your order is confirmed only after our server verifies the payment.{" "}
@@ -127,6 +170,43 @@ function CheckoutForm() {
             How secure payment works
           </Link>
         </p>
+        {addresses.length ? (
+          <div className="space-y-2 rounded-xl border border-cream-300 bg-[#fcfbf8] p-3">
+            <p className="text-sm font-semibold text-navy-900">Saved addresses</p>
+            <ul className="space-y-2">
+              {addresses.map((a) => (
+                <li
+                  key={a.id}
+                  className={`flex items-start gap-2 rounded-lg border bg-white p-2.5 text-sm ${
+                    pickedId === a.id ? "border-[#C9A84C] ring-1 ring-[#C9A84C]" : "border-[#e6dfd2]"
+                  }`}
+                >
+                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => applyAddress(a)}>
+                    <span className="block font-medium text-navy-900">{a.name}</span>
+                    <span className="block break-words text-xs text-navy-600">
+                      {[a.address, a.city, a.state, a.postal, a.country].filter(Boolean).join(", ")}
+                    </span>
+                    <span className="mt-1 inline-block text-xs font-semibold text-[#8C6E28]">
+                      {pickedId === a.id ? "Selected" : "Use this address"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="shrink-0 text-xs text-red-700 underline"
+                    onClick={() => {
+                      setAddresses(removeAddress(a.id));
+                      if (pickedId === a.id) setPickedId("");
+                    }}
+                    aria-label={`Remove address ${a.address}`}
+                  >
+                    Remove
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-navy-500">Saved on this device only. A new address is saved when you continue to payment.</p>
+          </div>
+        ) : null}
         <input className="input" name="name" required placeholder="Full name" />
         <input className="input" name="email" type="email" required placeholder="Email" />
         <input className="input" name="phone" type="tel" required placeholder="Phone / WhatsApp" />
@@ -255,7 +335,7 @@ function CheckoutForm() {
           SSL protection · Payment securely processed by PayPal
         </p>
       </form>
-      <aside className="sticky top-[calc(var(--site-nav)+1rem)] h-fit self-start rounded-2xl border border-cream-300/80 bg-white p-6 shadow-soft">
+      <aside className="relative z-0 h-fit lg:sticky lg:top-[calc(var(--site-nav)+1rem)] lg:max-h-[calc(100dvh-var(--site-nav)-2rem)] lg:overflow-y-auto self-start rounded-2xl border border-cream-300/80 bg-white p-6 shadow-soft">
         <h2 className="font-serif text-2xl text-navy-900">Order summary</h2>
         <ul className="mt-4 divide-y divide-cream-300 border-b border-cream-300 pb-4">
           {items.map(({ product, qty, personalisation, message, variant, unitPrice }) => (

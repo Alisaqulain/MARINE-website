@@ -5,6 +5,7 @@ import { BLOG_PAGE_SIZE } from "@/lib/blog";
 import { listBlogCategories, listPublishedPosts } from "@/lib/blog-store";
 import { ProductImage } from "@/components/ProductImage";
 import { BannerHero } from "@/components/BannerHero";
+import { slugify } from "@/lib/slugify";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +25,16 @@ function blogHref(category: string, page = 1) {
   return qs ? `/blog?${qs}` : "/blog";
 }
 
+function pageHref(category: string, page: number) {
+  return `${blogHref(category, page)}#articles`;
+}
+
 export default async function BlogPage({ searchParams }: Props) {
   const { category = "", page: pageParam } = await searchParams;
   const [posts, categories] = await Promise.all([listPublishedPosts(), listBlogCategories()]);
   const names = new Map(categories.map((c) => [c.slug, c.name]));
-  const filtered = category ? posts.filter((p) => p.category === category) : posts;
+  // Older posts may hold the category name instead of its slug; compare both as slugs.
+  const filtered = category ? posts.filter((p) => p.category && slugify(p.category) === category) : posts;
   const pages = Math.max(1, Math.ceil(filtered.length / BLOG_PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
   const shown = filtered.slice((page - 1) * BLOG_PAGE_SIZE, page * BLOG_PAGE_SIZE);
@@ -49,13 +55,13 @@ export default async function BlogPage({ searchParams }: Props) {
         title="Blog"
       />
 
-      <section className="mx-auto max-w-[1200px] px-5 py-8 md:py-10">
+      <section id="articles" className="mx-auto max-w-[1200px] scroll-mt-[calc(var(--site-nav)+1rem)] px-5 py-8 md:py-10">
         <nav aria-label="Blog categories" className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 md:mx-0 md:flex-wrap md:px-0">
-          <Link href="/blog" className={chip(!category)}>
+          <Link href="/blog" scroll={false} className={chip(!category)}>
             All
           </Link>
           {categories.map((c) => (
-            <Link key={c.slug} href={blogHref(c.slug)} className={chip(category === c.slug)}>
+            <Link key={c.slug} href={blogHref(c.slug)} scroll={false} className={chip(category === c.slug)}>
               {c.name}
             </Link>
           ))}
@@ -78,9 +84,9 @@ export default async function BlogPage({ searchParams }: Props) {
                     sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="object-cover"
                   />
-                  {post.category && names.get(post.category) ? (
+                  {post.category && names.get(slugify(post.category)) ? (
                     <span className="absolute bottom-0 left-3 translate-y-1/2 rounded-full bg-[#B8892F] px-3 py-1 text-[11px] font-medium text-white shadow">
-                      {names.get(post.category)}
+                      {names.get(slugify(post.category))}
                     </span>
                   ) : null}
                 </Link>
@@ -111,13 +117,13 @@ export default async function BlogPage({ searchParams }: Props) {
 
         {pages > 1 ? (
           <nav aria-label="Pagination" className="mt-10 flex items-center justify-center gap-2">
-            <PageLink href={blogHref(category, page - 1)} disabled={page <= 1} label="Previous page">
+            <PageLink href={pageHref(category, page - 1)} disabled={page <= 1} label="Previous page">
               <ChevronLeft className="h-4 w-4" />
             </PageLink>
             {Array.from({ length: pages }, (_, i) => i + 1).map((n) => (
               <Link
                 key={n}
-                href={blogHref(category, n)}
+                href={pageHref(category, n)}
                 aria-current={n === page ? "page" : undefined}
                 className={`grid h-9 w-9 place-items-center rounded-md text-sm ${
                   n === page ? "bg-[#B8892F] font-semibold text-white" : "text-navy-800 hover:bg-[#FAF7F2]"
@@ -126,7 +132,7 @@ export default async function BlogPage({ searchParams }: Props) {
                 {n}
               </Link>
             ))}
-            <PageLink href={blogHref(category, page + 1)} disabled={page >= pages} label="Next page">
+            <PageLink href={pageHref(category, page + 1)} disabled={page >= pages} label="Next page">
               <ChevronRight className="h-4 w-4" />
             </PageLink>
           </nav>

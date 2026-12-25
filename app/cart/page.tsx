@@ -80,7 +80,7 @@ export default function CartPage() {
           ))}
         </ul>
       </div>
-      <aside className="sticky top-[calc(var(--site-nav)+1rem)] h-fit rounded-2xl border border-cream-300/80 bg-white p-6 shadow-soft">
+      <aside className="relative z-0 h-fit lg:sticky lg:top-[calc(var(--site-nav)+1rem)] lg:max-h-[calc(100dvh-var(--site-nav)-2rem)] lg:overflow-y-auto rounded-2xl border border-cream-300/80 bg-white p-6 shadow-soft">
         <h2 className="font-serif text-2xl text-navy-900">Summary</h2>
         <dl className="mt-4 space-y-3 border-b border-cream-300 pb-4 text-sm">
           <div className="flex justify-between gap-4">

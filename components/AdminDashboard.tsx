@@ -225,6 +225,22 @@ export function AdminDashboard() {
         : "",
     [categoryTree, productCategory]
   );
+  // Category filter: the live tree, indented (short names, not "Parent — Child — Type"), then any other catalogue groups.
+  const categoryFilterOptions = useMemo(() => {
+    const out: { slug: string; label: string }[] = [];
+    const seen = new Set<string>();
+    const walk = (nodes: CategoryTreeNode[], depth: number) => {
+      for (const node of nodes) {
+        if (seen.has(node.slug)) continue;
+        seen.add(node.slug);
+        out.push({ slug: node.slug, label: `${"\u00A0\u00A0\u00A0\u00A0".repeat(depth)}${depth ? "› " : ""}${node.name}` });
+        if (node.children?.length) walk(node.children, depth + 1);
+      }
+    };
+    walk(categoryTree ?? [], 0);
+    for (const c of allCategories) if (!seen.has(c.slug)) out.push({ slug: c.slug, label: c.name.split(" — ").pop() ?? c.name });
+    return out;
+  }, [allCategories, categoryTree]);
   const recentCategories = useMemo(() => newlyAddedCategories(categoryTree), [categoryTree]);
   const [editing, setEditing] = useState<{ mongoId: string | null; slug: string } | null>(null);
   const [draftRestored, setDraftRestored] = useState(false);
@@ -823,64 +839,19 @@ export function AdminDashboard() {
                   <label className="col-span-2 flex min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-wide text-navy-600 sm:col-span-1 sm:flex-row sm:items-center sm:gap-2">
                     Category
                     <select
-                      className="input min-h-9 max-w-full py-1.5 text-sm font-normal normal-case tracking-normal sm:max-w-[18rem]"
+                      className="input min-h-9 w-full py-1.5 text-sm font-normal normal-case tracking-normal sm:w-64"
                       value={productCategory}
                       onChange={(e) => setProductCategory(e.target.value)}
                     >
                       <option value="">All categories</option>
-                      {allCategories.map((category) => (
+                      {categoryFilterOptions.map((category) => (
                         <option key={category.slug} value={category.slug}>
-                          {category.name}
+                          {category.label}
                         </option>
                       ))}
                     </select>
                   </label>
                 </div>
-                {categoryTree?.length ? (
-                  <div className="border-b bg-[#fcfbf8]">
-                    <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-3">
-                      {[{ slug: "", name: "All", children: [] as CategoryTreeNode[] }, ...categoryTree].map((c) => {
-                        const branch = c.slug ? categorySubtreeSlugs(categoryTree, c.slug) : [];
-                        const active = c.slug ? branch.includes(productCategory) : !productCategory;
-                        return (
-                          <button
-                            key={c.slug || "all"}
-                            type="button"
-                            onClick={() => setProductCategory(c.slug)}
-                            className={`min-w-[4.5rem] shrink-0 rounded-full border px-4 py-1.5 text-center text-[13px] ${
-                              active ? "border-[#031D38] bg-[#031D38] text-white" : "border-[#ddd] bg-white text-[#222]"
-                            }`}
-                          >
-                            {c.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {(() => {
-                      const top = categoryTree.find((c) => categorySubtreeSlugs(categoryTree, c.slug).includes(productCategory));
-                      const kids = top?.children ?? [];
-                      if (!top || !kids.length) return null;
-                      return (
-                        <div className="no-scrollbar flex gap-2 overflow-x-auto border-t border-[#eee] bg-white px-4 py-2.5">
-                          {kids.map((child) => (
-                            <button
-                              key={child.slug}
-                              type="button"
-                              onClick={() => setProductCategory(productCategory === child.slug ? top.slug : child.slug)}
-                              className={`shrink-0 rounded-full px-4 py-1.5 text-[12px] ${
-                                categorySubtreeSlugs(categoryTree, child.slug).includes(productCategory)
-                                  ? "bg-[#C9A84C]/20 font-semibold text-[#7a5c12]"
-                                  : "bg-[#f4f1ea] text-[#444]"
-                              }`}
-                            >
-                              {child.name}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                ) : null}
                 <AdminProductExport
                   selectedIds={productPick.selected}
                   allUrl={`/api/admin/products?channel=${panel === "wholesale" ? "wholesale" : "retail"}&page=1&pageSize=1000&sort=${productSort}&filter=${productFilter}${productCategoryParam}${productSearch ? `&q=${encodeURIComponent(productSearch)}` : ""}`}

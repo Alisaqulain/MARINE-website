@@ -96,9 +96,57 @@ export function AdminTeamPanel() {
     void load();
   }
 
+  const pill = "rounded-full border px-3 py-1 text-xs font-semibold whitespace-nowrap";
+  const yesNo = (on: boolean | undefined) => (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${on ? "bg-emerald-50 text-emerald-800" : "bg-[#f4f1ea] text-navy-600"}`}>
+      {on ? "Yes" : "No"}
+    </span>
+  );
+  const accessBadge = (row: (typeof rows)[number]) => (
+    <span className="inline-block whitespace-nowrap rounded-full bg-[#FAF7F2] px-2 py-0.5 text-xs font-semibold capitalize text-[#8C6E28]">{row.access}</span>
+  );
+  const statusBadge = (row: (typeof rows)[number]) => (
+    <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${row.restricted ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
+      {row.restricted ? "Restricted" : "Active"}
+    </span>
+  );
+  const actions = (row: (typeof rows)[number]) => (
+    <div className="flex flex-wrap gap-1.5">
+      <button
+        type="button"
+        className={`${pill} border-[#C9A84C] text-[#8C6E28]`}
+        onClick={() =>
+          void patch(row.id, {
+            access: row.access === "full" ? "limited" : "full",
+            canAddProduct: row.access === "full" ? row.canAddProduct : true,
+            canDelete: row.access === "full" ? row.canDelete : true,
+          })
+        }
+      >
+        {row.access === "full" ? "Make limited" : "Make full"}
+      </button>
+      {row.access === "limited" ? (
+        <>
+          <button type="button" className={`${pill} border-[#ddd] text-navy-800`} onClick={() => void patch(row.id, { canAddProduct: !row.canAddProduct })}>
+            {row.canAddProduct ? "Block add" : "Allow add"}
+          </button>
+          <button type="button" className={`${pill} border-[#ddd] text-navy-800`} onClick={() => void patch(row.id, { canDelete: !row.canDelete })}>
+            {row.canDelete ? "Block delete" : "Allow delete"}
+          </button>
+        </>
+      ) : null}
+      <button type="button" className={`${pill} border-amber-300 text-amber-800`} onClick={() => void patch(row.id, { restricted: !row.restricted })}>
+        {row.restricted ? "Unrestrict" : "Restrict"}
+      </button>
+      <button type="button" className={`${pill} border-red-300 text-red-700`} onClick={() => void removeSelected([row.id])}>
+        Delete
+      </button>
+    </div>
+  );
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-      <div className="overflow-x-auto rounded-xl bg-white shadow-sm">
+    <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="min-w-0 overflow-x-auto rounded-xl bg-white shadow-sm">
         <div className="border-b bg-[#FAF7F2] px-4 py-3 text-xs text-navy-600">
           Subadmin accounts that can list products. Full access can add and delete. Limited access only does what you allow.
         </div>
@@ -110,17 +158,17 @@ export function AdminTeamPanel() {
           onDeleteAll={() => void removeSelected(rows.map((row) => row.id))}
           deleteAllLabel="Delete all"
         />
-        <table className="min-w-full text-left text-sm">
+        <table className="hidden min-w-full text-left text-sm md:table">
           <thead className="border-b bg-[#FAF7F2] text-xs uppercase tracking-wide text-navy-600">
             <tr>
-              <th className="px-4 py-3"> </th>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Access</th>
-              <th className="px-4 py-3">Add product</th>
-              <th className="px-4 py-3">Delete</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Actions</th>
+              <th className="w-10 px-4 py-3"> </th>
+              <th className="whitespace-nowrap px-4 py-3">Name</th>
+              <th className="whitespace-nowrap px-4 py-3">Email</th>
+              <th className="whitespace-nowrap px-4 py-3">Access</th>
+              <th className="whitespace-nowrap px-4 py-3">Add product</th>
+              <th className="whitespace-nowrap px-4 py-3">Delete</th>
+              <th className="whitespace-nowrap px-4 py-3">Status</th>
+              <th className="whitespace-nowrap px-4 py-3">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -132,7 +180,7 @@ export function AdminTeamPanel() {
               </tr>
             ) : (
               rows.map((row) => (
-                <tr key={row.id} className="border-b border-[#f0ebe3]">
+                <tr key={row.id} className="border-b border-[#f0ebe3] align-top">
                   <td className="px-4 py-3">
                     <input
                       type="checkbox"
@@ -141,66 +189,54 @@ export function AdminTeamPanel() {
                       aria-label={`Select ${row.email}`}
                     />
                   </td>
-                  <td className="px-4 py-3 font-medium">{row.name}</td>
-                  <td className="max-w-[180px] truncate px-4 py-3">{row.email}</td>
-                  <td className="px-4 py-3 capitalize">{row.access}</td>
-                  <td className="px-4 py-3">{row.canAddProduct ? "Yes" : "No"}</td>
-                  <td className="px-4 py-3">{row.canDelete ? "Yes" : "No"}</td>
-                  <td className="px-4 py-3">{row.restricted ? "Restricted" : "Active"}</td>
-                  <td className="px-4 py-3">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-[#8C6E28] underline"
-                        onClick={() =>
-                          void patch(row.id, {
-                            access: row.access === "full" ? "limited" : "full",
-                            canAddProduct: row.access === "full" ? row.canAddProduct : true,
-                            canDelete: row.access === "full" ? row.canDelete : true,
-                          })
-                        }
-                      >
-                        {row.access === "full" ? "Make limited" : "Make full"}
-                      </button>
-                      {row.access === "limited" ? (
-                        <>
-                          <button
-                            type="button"
-                            className="text-xs font-semibold text-navy-800 underline"
-                            onClick={() => void patch(row.id, { canAddProduct: !row.canAddProduct })}
-                          >
-                            {row.canAddProduct ? "Block add" : "Allow add"}
-                          </button>
-                          <button
-                            type="button"
-                            className="text-xs font-semibold text-navy-800 underline"
-                            onClick={() => void patch(row.id, { canDelete: !row.canDelete })}
-                          >
-                            {row.canDelete ? "Block delete" : "Allow delete"}
-                          </button>
-                        </>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-amber-800 underline"
-                        onClick={() => void patch(row.id, { restricted: !row.restricted })}
-                      >
-                        {row.restricted ? "Unrestrict" : "Restrict"}
-                      </button>
-                      <button
-                        type="button"
-                        className="text-xs font-semibold text-red-700 underline"
-                        onClick={() => void removeSelected([row.id])}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </td>
+                  <td className="px-4 py-3 font-medium text-navy-900">{row.name}</td>
+                  <td className="max-w-[220px] break-all px-4 py-3 text-navy-700">{row.email}</td>
+                  <td className="px-4 py-3">{accessBadge(row)}</td>
+                  <td className="px-4 py-3">{yesNo(row.canAddProduct)}</td>
+                  <td className="px-4 py-3">{yesNo(row.canDelete)}</td>
+                  <td className="px-4 py-3">{statusBadge(row)}</td>
+                  <td className="px-4 py-3">{actions(row)}</td>
                 </tr>
               ))
             )}
           </tbody>
         </table>
+        <ul className="divide-y divide-[#f0ebe3] md:hidden">
+          {rows.length === 0 ? <li className="px-4 py-8 text-center text-sm text-navy-600">No subadmin accounts yet.</li> : null}
+          {rows.map((row) => (
+            <li key={row.id} className="space-y-3 px-4 py-4">
+              <div className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={selection.selected.includes(row.id)}
+                  onChange={() => selection.toggle(row.id)}
+                  aria-label={`Select ${row.email}`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-navy-900">{row.name}</p>
+                  <p className="break-all text-xs text-navy-600">{row.email}</p>
+                </div>
+                {statusBadge(row)}
+              </div>
+              <dl className="grid grid-cols-3 gap-2 text-xs">
+                <div>
+                  <dt className="text-navy-500">Access</dt>
+                  <dd className="mt-0.5">{accessBadge(row)}</dd>
+                </div>
+                <div>
+                  <dt className="text-navy-500">Add product</dt>
+                  <dd className="mt-0.5">{yesNo(row.canAddProduct)}</dd>
+                </div>
+                <div>
+                  <dt className="text-navy-500">Delete</dt>
+                  <dd className="mt-0.5">{yesNo(row.canDelete)}</dd>
+                </div>
+              </dl>
+              {actions(row)}
+            </li>
+          ))}
+        </ul>
       </div>
 
       <form onSubmit={createAccount} className="space-y-3 rounded-xl bg-white p-5 shadow-sm">
